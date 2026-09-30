@@ -1,0 +1,361 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1900" height="1240" viewBox="0 0 1900 1240" font-family="DejaVu Sans, Arial, Helvetica, sans-serif">
+<defs><marker id="arrow" viewBox="0 0 10 10" refX="9.5" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#3c3c43"/></marker></defs>
+<rect width="1900" height="1240" fill="#ffffff"/>
+<text x="70" y="46" font-size="24" font-weight="700" fill="#1d1d1f">LedgerGuard: Relational Schema (11 tables, 15 foreign keys; all id columns are UNSIGNED)</text>
+<path d="M540.0 213.5 L495.0 213.5 L495.0 159.5 L430.0 159.5" fill="none" stroke="#3c3c43" stroke-width="1.5" marker-end="url(#arrow)"/>
+<circle cx="540" cy="213.5" r="3.5" fill="#3c3c43"/>
+<path d="M540.0 479.5 L470.0 479.5 L470.0 165.5 L430.0 165.5" fill="none" stroke="#3c3c43" stroke-width="1.5" marker-end="url(#arrow)"/>
+<circle cx="540" cy="479.5" r="3.5" fill="#3c3c43"/>
+<path d="M70.0 641.5 L44.0 641.5 L44.0 168.5 L70.0 168.5" fill="none" stroke="#3c3c43" stroke-width="1.5" marker-end="url(#arrow)"/>
+<circle cx="70" cy="641.5" r="3.5" fill="#3c3c43"/>
+<path d="M70.0 988.5 L30.0 988.5 L30.0 162.5 L70.0 162.5" fill="none" stroke="#3c3c43" stroke-width="1.5" marker-end="url(#arrow)"/>
+<circle cx="70" cy="988.5" r="3.5" fill="#3c3c43"/>
+<path d="M70.0 1042.5 L16.0 1042.5 L16.0 156.5 L70.0 156.5" fill="none" stroke="#3c3c43" stroke-width="1.5" marker-end="url(#arrow)"/>
+<circle cx="70" cy="1042.5" r="3.5" fill="#3c3c43"/>
+<path d="M1840.0 321.5 L1865.0 321.5 L1865.0 78.0 L58.0 78.0 L58.0 150.5 L70.0 150.5" fill="none" stroke="#3c3c43" stroke-width="1.5" marker-end="url(#arrow)"/>
+<circle cx="1840" cy="321.5" r="3.5" fill="#3c3c43"/>
+<path d="M1010.0 213.5 L985.0 213.5 L985.0 149.5 L900.0 149.5" fill="none" stroke="#3c3c43" stroke-width="1.5" marker-end="url(#arrow)"/>
+<circle cx="1010" cy="213.5" r="3.5" fill="#3c3c43"/>
+<path d="M1010.0 240.5 L962.0 240.5 L962.0 154.5 L900.0 154.5" fill="none" stroke="#3c3c43" stroke-width="1.5" marker-end="url(#arrow)"/>
+<circle cx="1010" cy="240.5" r="3.5" fill="#3c3c43"/>
+<path d="M1010.0 583.5 L944.0 583.5 L944.0 159.5 L900.0 159.5" fill="none" stroke="#3c3c43" stroke-width="1.5" marker-end="url(#arrow)"/>
+<circle cx="1010" cy="583.5" r="3.5" fill="#3c3c43"/>
+<path d="M900.0 689.5 L928.0 689.5 L928.0 164.5 L900.0 164.5" fill="none" stroke="#3c3c43" stroke-width="1.5" marker-end="url(#arrow)"/>
+<circle cx="900" cy="689.5" r="3.5" fill="#3c3c43"/>
+<path d="M900.0 506.5 L912.0 506.5 L912.0 169.5 L900.0 169.5" fill="none" stroke="#3c3c43" stroke-width="1.5" marker-end="url(#arrow)"/>
+<circle cx="900" cy="506.5" r="3.5" fill="#3c3c43"/>
+<path d="M1480.0 186.5 L1450.0 186.5 L1450.0 151.5 L1370.0 151.5" fill="none" stroke="#3c3c43" stroke-width="1.5" marker-end="url(#arrow)"/>
+<circle cx="1480" cy="186.5" r="3.5" fill="#3c3c43"/>
+<path d="M1370.0 529.5 L1410.0 529.5 L1410.0 159.5 L1370.0 159.5" fill="none" stroke="#3c3c43" stroke-width="1.5" marker-end="url(#arrow)"/>
+<circle cx="1370" cy="529.5" r="3.5" fill="#3c3c43"/>
+<path d="M1370.0 321.5 L1390.0 321.5 L1390.0 167.5 L1370.0 167.5" fill="none" stroke="#3c3c43" stroke-width="1.5" marker-end="url(#arrow)"/>
+<circle cx="1370" cy="321.5" r="3.5" fill="#3c3c43"/>
+<path d="M1480.0 213.5 L1462.0 213.5 L1462.0 564.5 L1480.0 564.5" fill="none" stroke="#3c3c43" stroke-width="1.5" marker-end="url(#arrow)"/>
+<circle cx="1480" cy="213.5" r="3.5" fill="#3c3c43"/>
+<rect x="70" y="110" width="360" height="252" rx="8" fill="#ffffff" stroke="#1a4a9c" stroke-width="2"/>
+<path d="M70 118 a8 8 0 0 1 8 -8 h344 a8 8 0 0 1 8 8 v28 h-360 z" fill="#1a4a9c"/>
+<text x="84" y="134" font-size="18" font-weight="700" fill="#ffffff">users</text>
+<rect x="71" y="146" width="358" height="27" fill="#fff4d6"/>
+<text x="84" y="164.5" font-size="15" font-weight="700" text-decoration="underline" fill="#1d1d1f">user_id</text>
+<text x="270" y="164.5" font-size="13" fill="#6e6e73">INT</text>
+<text x="418" y="164.5" font-size="12" font-weight="700" text-anchor="end" fill="#1d1d1f">PK</text>
+<line x1="70" y1="173" x2="430" y2="173" stroke="#e5e5ea"/>
+<text x="84" y="191.5" font-size="15" fill="#1d1d1f">full_name</text>
+<text x="270" y="191.5" font-size="13" fill="#6e6e73">VARCHAR(100)</text>
+<line x1="70" y1="200" x2="430" y2="200" stroke="#e5e5ea"/>
+<text x="84" y="218.5" font-size="15" fill="#1d1d1f">email</text>
+<text x="270" y="218.5" font-size="13" fill="#6e6e73">VARCHAR(255)</text>
+<text x="418" y="218.5" font-size="12" font-weight="700" text-anchor="end" fill="#1d1d1f">UK</text>
+<line x1="70" y1="227" x2="430" y2="227" stroke="#e5e5ea"/>
+<text x="84" y="245.5" font-size="15" fill="#1d1d1f">phone</text>
+<text x="270" y="245.5" font-size="13" fill="#6e6e73">VARCHAR(15)</text>
+<text x="418" y="245.5" font-size="12" font-weight="700" text-anchor="end" fill="#1d1d1f">UK</text>
+<line x1="70" y1="254" x2="430" y2="254" stroke="#e5e5ea"/>
+<text x="84" y="272.5" font-size="15" fill="#1d1d1f">password_hash</text>
+<text x="270" y="272.5" font-size="13" fill="#6e6e73">VARCHAR(255)</text>
+<line x1="70" y1="281" x2="430" y2="281" stroke="#e5e5ea"/>
+<text x="84" y="299.5" font-size="15" fill="#1d1d1f">role</text>
+<text x="270" y="299.5" font-size="13" fill="#6e6e73">ENUM</text>
+<line x1="70" y1="308" x2="430" y2="308" stroke="#e5e5ea"/>
+<text x="84" y="326.5" font-size="15" fill="#1d1d1f">is_active</text>
+<text x="270" y="326.5" font-size="13" fill="#6e6e73">BOOLEAN</text>
+<line x1="70" y1="335" x2="430" y2="335" stroke="#e5e5ea"/>
+<text x="84" y="353.5" font-size="15" fill="#1d1d1f">created_at</text>
+<text x="270" y="353.5" font-size="13" fill="#6e6e73">DATETIME(6)</text>
+<rect x="70" y="110" width="360" height="252" rx="8" fill="none" stroke="#1a4a9c" stroke-width="2"/>
+<rect x="70" y="430" width="360" height="252" rx="8" fill="#ffffff" stroke="#1a4a9c" stroke-width="2"/>
+<path d="M70 438 a8 8 0 0 1 8 -8 h344 a8 8 0 0 1 8 8 v28 h-360 z" fill="#1a4a9c"/>
+<text x="84" y="454" font-size="18" font-weight="700" fill="#ffffff">audit_log</text>
+<rect x="71" y="466" width="358" height="27" fill="#fff4d6"/>
+<text x="84" y="484.5" font-size="15" font-weight="700" text-decoration="underline" fill="#1d1d1f">audit_id</text>
+<text x="270" y="484.5" font-size="13" fill="#6e6e73">BIGINT</text>
+<text x="418" y="484.5" font-size="12" font-weight="700" text-anchor="end" fill="#1d1d1f">PK</text>
+<line x1="70" y1="493" x2="430" y2="493" stroke="#e5e5ea"/>
+<text x="84" y="511.5" font-size="15" fill="#1d1d1f">table_name</text>
+<text x="270" y="511.5" font-size="13" fill="#6e6e73">VARCHAR(30)</text>
+<line x1="70" y1="520" x2="430" y2="520" stroke="#e5e5ea"/>
+<text x="84" y="538.5" font-size="15" fill="#1d1d1f">record_id</text>
+<text x="270" y="538.5" font-size="13" fill="#6e6e73">BIGINT</text>
+<line x1="70" y1="547" x2="430" y2="547" stroke="#e5e5ea"/>
+<text x="84" y="565.5" font-size="15" fill="#1d1d1f">column_name</text>
+<text x="270" y="565.5" font-size="13" fill="#6e6e73">VARCHAR(30)</text>
+<line x1="70" y1="574" x2="430" y2="574" stroke="#e5e5ea"/>
+<text x="84" y="592.5" font-size="15" fill="#1d1d1f">old_value</text>
+<text x="270" y="592.5" font-size="13" fill="#6e6e73">VARCHAR(255)</text>
+<line x1="70" y1="601" x2="430" y2="601" stroke="#e5e5ea"/>
+<text x="84" y="619.5" font-size="15" fill="#1d1d1f">new_value</text>
+<text x="270" y="619.5" font-size="13" fill="#6e6e73">VARCHAR(255)</text>
+<line x1="70" y1="628" x2="430" y2="628" stroke="#e5e5ea"/>
+<text x="84" y="646.5" font-size="15" fill="#1d1d1f">actor_user_id</text>
+<text x="270" y="646.5" font-size="13" fill="#6e6e73">INT NULL</text>
+<text x="418" y="646.5" font-size="12" font-weight="700" text-anchor="end" fill="#8a5a00">FK</text>
+<line x1="70" y1="655" x2="430" y2="655" stroke="#e5e5ea"/>
+<text x="84" y="673.5" font-size="15" fill="#1d1d1f">created_at</text>
+<text x="270" y="673.5" font-size="13" fill="#6e6e73">DATETIME(6)</text>
+<rect x="70" y="430" width="360" height="252" rx="8" fill="none" stroke="#1a4a9c" stroke-width="2"/>
+<rect x="70" y="750" width="360" height="360" rx="8" fill="#ffffff" stroke="#1a4a9c" stroke-width="2"/>
+<path d="M70 758 a8 8 0 0 1 8 -8 h344 a8 8 0 0 1 8 8 v28 h-360 z" fill="#1a4a9c"/>
+<text x="84" y="774" font-size="18" font-weight="700" fill="#ffffff">approval_requests</text>
+<rect x="71" y="786" width="358" height="27" fill="#fff4d6"/>
+<text x="84" y="804.5" font-size="15" font-weight="700" text-decoration="underline" fill="#1d1d1f">approval_id</text>
+<text x="270" y="804.5" font-size="13" fill="#6e6e73">BIGINT</text>
+<text x="418" y="804.5" font-size="12" font-weight="700" text-anchor="end" fill="#1d1d1f">PK</text>
+<line x1="70" y1="813" x2="430" y2="813" stroke="#e5e5ea"/>
+<text x="84" y="831.5" font-size="15" fill="#1d1d1f">change_type</text>
+<text x="270" y="831.5" font-size="13" fill="#6e6e73">ENUM</text>
+<line x1="70" y1="840" x2="430" y2="840" stroke="#e5e5ea"/>
+<text x="84" y="858.5" font-size="15" fill="#1d1d1f">target_id</text>
+<text x="270" y="858.5" font-size="13" fill="#6e6e73">BIGINT</text>
+<line x1="70" y1="867" x2="430" y2="867" stroke="#e5e5ea"/>
+<text x="84" y="885.5" font-size="15" fill="#1d1d1f">field_name</text>
+<text x="270" y="885.5" font-size="13" fill="#6e6e73">VARCHAR(30) NULL</text>
+<line x1="70" y1="894" x2="430" y2="894" stroke="#e5e5ea"/>
+<text x="84" y="912.5" font-size="15" fill="#1d1d1f">new_value</text>
+<text x="270" y="912.5" font-size="13" fill="#6e6e73">VARCHAR(255) NULL</text>
+<line x1="70" y1="921" x2="430" y2="921" stroke="#e5e5ea"/>
+<text x="84" y="939.5" font-size="15" fill="#1d1d1f">reason</text>
+<text x="270" y="939.5" font-size="13" fill="#6e6e73">VARCHAR(255)</text>
+<line x1="70" y1="948" x2="430" y2="948" stroke="#e5e5ea"/>
+<text x="84" y="966.5" font-size="15" fill="#1d1d1f">status</text>
+<text x="270" y="966.5" font-size="13" fill="#6e6e73">ENUM</text>
+<line x1="70" y1="975" x2="430" y2="975" stroke="#e5e5ea"/>
+<text x="84" y="993.5" font-size="15" fill="#1d1d1f">requested_by</text>
+<text x="270" y="993.5" font-size="13" fill="#6e6e73">INT</text>
+<text x="418" y="993.5" font-size="12" font-weight="700" text-anchor="end" fill="#8a5a00">FK</text>
+<line x1="70" y1="1002" x2="430" y2="1002" stroke="#e5e5ea"/>
+<text x="84" y="1020.5" font-size="15" fill="#1d1d1f">requested_at</text>
+<text x="270" y="1020.5" font-size="13" fill="#6e6e73">DATETIME(6)</text>
+<line x1="70" y1="1029" x2="430" y2="1029" stroke="#e5e5ea"/>
+<text x="84" y="1047.5" font-size="15" fill="#1d1d1f">decided_by</text>
+<text x="270" y="1047.5" font-size="13" fill="#6e6e73">INT NULL</text>
+<text x="418" y="1047.5" font-size="12" font-weight="700" text-anchor="end" fill="#8a5a00">FK</text>
+<line x1="70" y1="1056" x2="430" y2="1056" stroke="#e5e5ea"/>
+<text x="84" y="1074.5" font-size="15" fill="#1d1d1f">decided_at</text>
+<text x="270" y="1074.5" font-size="13" fill="#6e6e73">DATETIME(6) NULL</text>
+<line x1="70" y1="1083" x2="430" y2="1083" stroke="#e5e5ea"/>
+<text x="84" y="1101.5" font-size="15" fill="#1d1d1f">decision_note</text>
+<text x="270" y="1101.5" font-size="13" fill="#6e6e73">VARCHAR(255)</text>
+<rect x="70" y="750" width="360" height="360" rx="8" fill="none" stroke="#1a4a9c" stroke-width="2"/>
+<rect x="540" y="110" width="360" height="225" rx="8" fill="#ffffff" stroke="#1a4a9c" stroke-width="2"/>
+<path d="M540 118 a8 8 0 0 1 8 -8 h344 a8 8 0 0 1 8 8 v28 h-360 z" fill="#1a4a9c"/>
+<text x="554" y="134" font-size="18" font-weight="700" fill="#ffffff">accounts</text>
+<rect x="541" y="146" width="358" height="27" fill="#fff4d6"/>
+<text x="554" y="164.5" font-size="15" font-weight="700" text-decoration="underline" fill="#1d1d1f">account_id</text>
+<text x="740" y="164.5" font-size="13" fill="#6e6e73">INT</text>
+<text x="888" y="164.5" font-size="12" font-weight="700" text-anchor="end" fill="#1d1d1f">PK</text>
+<line x1="540" y1="173" x2="900" y2="173" stroke="#e5e5ea"/>
+<text x="554" y="191.5" font-size="15" fill="#1d1d1f">account_no</text>
+<text x="740" y="191.5" font-size="13" fill="#6e6e73">CHAR(10)</text>
+<text x="888" y="191.5" font-size="12" font-weight="700" text-anchor="end" fill="#1d1d1f">UK</text>
+<line x1="540" y1="200" x2="900" y2="200" stroke="#e5e5ea"/>
+<text x="554" y="218.5" font-size="15" fill="#1d1d1f">user_id</text>
+<text x="740" y="218.5" font-size="13" fill="#6e6e73">INT NULL</text>
+<text x="888" y="218.5" font-size="12" font-weight="700" text-anchor="end" fill="#8a5a00">FK UK</text>
+<line x1="540" y1="227" x2="900" y2="227" stroke="#e5e5ea"/>
+<text x="554" y="245.5" font-size="15" fill="#1d1d1f">account_type</text>
+<text x="740" y="245.5" font-size="13" fill="#6e6e73">ENUM</text>
+<line x1="540" y1="254" x2="900" y2="254" stroke="#e5e5ea"/>
+<text x="554" y="272.5" font-size="15" fill="#1d1d1f">status</text>
+<text x="740" y="272.5" font-size="13" fill="#6e6e73">ENUM</text>
+<line x1="540" y1="281" x2="900" y2="281" stroke="#e5e5ea"/>
+<text x="554" y="299.5" font-size="15" fill="#1d1d1f">balance</text>
+<text x="740" y="299.5" font-size="13" fill="#6e6e73">DECIMAL(14,2)</text>
+<line x1="540" y1="308" x2="900" y2="308" stroke="#e5e5ea"/>
+<text x="554" y="326.5" font-size="15" fill="#1d1d1f">created_at</text>
+<text x="740" y="326.5" font-size="13" fill="#6e6e73">DATETIME(6)</text>
+<rect x="540" y="110" width="360" height="225" rx="8" fill="none" stroke="#1a4a9c" stroke-width="2"/>
+<rect x="540" y="430" width="360" height="144" rx="8" fill="#ffffff" stroke="#1a4a9c" stroke-width="2"/>
+<path d="M540 438 a8 8 0 0 1 8 -8 h344 a8 8 0 0 1 8 8 v28 h-360 z" fill="#1a4a9c"/>
+<text x="554" y="454" font-size="18" font-weight="700" fill="#ffffff">payees</text>
+<rect x="541" y="466" width="358" height="27" fill="#fff4d6"/>
+<text x="554" y="484.5" font-size="15" font-weight="700" text-decoration="underline" fill="#1d1d1f">user_id</text>
+<text x="740" y="484.5" font-size="13" fill="#6e6e73">INT</text>
+<text x="888" y="484.5" font-size="12" font-weight="700" text-anchor="end" fill="#8a5a00">PK FK UK1</text>
+<rect x="541" y="493" width="358" height="27" fill="#fff4d6"/>
+<line x1="540" y1="493" x2="900" y2="493" stroke="#e5e5ea"/>
+<text x="554" y="511.5" font-size="15" font-weight="700" text-decoration="underline" fill="#1d1d1f">payee_account_id</text>
+<text x="740" y="511.5" font-size="13" fill="#6e6e73">INT</text>
+<text x="888" y="511.5" font-size="12" font-weight="700" text-anchor="end" fill="#8a5a00">PK FK</text>
+<line x1="540" y1="520" x2="900" y2="520" stroke="#e5e5ea"/>
+<text x="554" y="538.5" font-size="15" fill="#1d1d1f">nickname</text>
+<text x="740" y="538.5" font-size="13" fill="#6e6e73">VARCHAR(50)</text>
+<text x="888" y="538.5" font-size="12" font-weight="700" text-anchor="end" fill="#1d1d1f">UK1</text>
+<line x1="540" y1="547" x2="900" y2="547" stroke="#e5e5ea"/>
+<text x="554" y="565.5" font-size="15" fill="#1d1d1f">added_at</text>
+<text x="740" y="565.5" font-size="13" fill="#6e6e73">DATETIME(6)</text>
+<rect x="540" y="430" width="360" height="144" rx="8" fill="none" stroke="#1a4a9c" stroke-width="2"/>
+<rect x="540" y="640" width="360" height="171" rx="8" fill="#ffffff" stroke="#1a4a9c" stroke-width="2"/>
+<path d="M540 648 a8 8 0 0 1 8 -8 h344 a8 8 0 0 1 8 8 v28 h-360 z" fill="#1a4a9c"/>
+<text x="554" y="664" font-size="18" font-weight="700" fill="#ffffff">wallet_limits</text>
+<rect x="541" y="676" width="358" height="27" fill="#fff4d6"/>
+<text x="554" y="694.5" font-size="15" font-weight="700" text-decoration="underline" fill="#1d1d1f">account_id</text>
+<text x="740" y="694.5" font-size="13" fill="#6e6e73">INT</text>
+<text x="888" y="694.5" font-size="12" font-weight="700" text-anchor="end" fill="#8a5a00">PK FK</text>
+<rect x="541" y="703" width="358" height="27" fill="#fff4d6"/>
+<line x1="540" y1="703" x2="900" y2="703" stroke="#e5e5ea"/>
+<text x="554" y="721.5" font-size="15" font-weight="700" text-decoration="underline" fill="#1d1d1f">limit_type</text>
+<text x="740" y="721.5" font-size="13" fill="#6e6e73">ENUM</text>
+<text x="888" y="721.5" font-size="12" font-weight="700" text-anchor="end" fill="#1d1d1f">PK</text>
+<line x1="540" y1="730" x2="900" y2="730" stroke="#e5e5ea"/>
+<text x="554" y="748.5" font-size="15" fill="#1d1d1f">current_amount</text>
+<text x="740" y="748.5" font-size="13" fill="#6e6e73">DECIMAL(14,2)</text>
+<line x1="540" y1="757" x2="900" y2="757" stroke="#e5e5ea"/>
+<text x="554" y="775.5" font-size="15" fill="#1d1d1f">pending_amount</text>
+<text x="740" y="775.5" font-size="13" fill="#6e6e73">DECIMAL(14,2) NULL</text>
+<line x1="540" y1="784" x2="900" y2="784" stroke="#e5e5ea"/>
+<text x="554" y="802.5" font-size="15" fill="#1d1d1f">pending_from</text>
+<text x="740" y="802.5" font-size="13" fill="#6e6e73">DATETIME(6) NULL</text>
+<rect x="540" y="640" width="360" height="171" rx="8" fill="none" stroke="#1a4a9c" stroke-width="2"/>
+<rect x="1010" y="110" width="360" height="279" rx="8" fill="#ffffff" stroke="#1a4a9c" stroke-width="2"/>
+<path d="M1010 118 a8 8 0 0 1 8 -8 h344 a8 8 0 0 1 8 8 v28 h-360 z" fill="#1a4a9c"/>
+<text x="1024" y="134" font-size="18" font-weight="700" fill="#ffffff">transfers</text>
+<rect x="1011" y="146" width="358" height="27" fill="#fff4d6"/>
+<text x="1024" y="164.5" font-size="15" font-weight="700" text-decoration="underline" fill="#1d1d1f">transfer_id</text>
+<text x="1210" y="164.5" font-size="13" fill="#6e6e73">BIGINT</text>
+<text x="1358" y="164.5" font-size="12" font-weight="700" text-anchor="end" fill="#1d1d1f">PK</text>
+<line x1="1010" y1="173" x2="1370" y2="173" stroke="#e5e5ea"/>
+<text x="1024" y="191.5" font-size="15" fill="#1d1d1f">idempotency_key</text>
+<text x="1210" y="191.5" font-size="13" fill="#6e6e73">VARCHAR(64)</text>
+<text x="1358" y="191.5" font-size="12" font-weight="700" text-anchor="end" fill="#1d1d1f">UK</text>
+<line x1="1010" y1="200" x2="1370" y2="200" stroke="#e5e5ea"/>
+<text x="1024" y="218.5" font-size="15" fill="#1d1d1f">from_account_id</text>
+<text x="1210" y="218.5" font-size="13" fill="#6e6e73">INT</text>
+<text x="1358" y="218.5" font-size="12" font-weight="700" text-anchor="end" fill="#8a5a00">FK</text>
+<line x1="1010" y1="227" x2="1370" y2="227" stroke="#e5e5ea"/>
+<text x="1024" y="245.5" font-size="15" fill="#1d1d1f">to_account_id</text>
+<text x="1210" y="245.5" font-size="13" fill="#6e6e73">INT</text>
+<text x="1358" y="245.5" font-size="12" font-weight="700" text-anchor="end" fill="#8a5a00">FK</text>
+<line x1="1010" y1="254" x2="1370" y2="254" stroke="#e5e5ea"/>
+<text x="1024" y="272.5" font-size="15" fill="#1d1d1f">amount</text>
+<text x="1210" y="272.5" font-size="13" fill="#6e6e73">DECIMAL(14,2)</text>
+<line x1="1010" y1="281" x2="1370" y2="281" stroke="#e5e5ea"/>
+<text x="1024" y="299.5" font-size="15" fill="#1d1d1f">fee</text>
+<text x="1210" y="299.5" font-size="13" fill="#6e6e73">DECIMAL(14,2)</text>
+<line x1="1010" y1="308" x2="1370" y2="308" stroke="#e5e5ea"/>
+<text x="1024" y="326.5" font-size="15" fill="#1d1d1f">reverses_transfer_id</text>
+<text x="1210" y="326.5" font-size="13" fill="#6e6e73">BIGINT NULL</text>
+<text x="1358" y="326.5" font-size="12" font-weight="700" text-anchor="end" fill="#8a5a00">FK UK</text>
+<line x1="1010" y1="335" x2="1370" y2="335" stroke="#e5e5ea"/>
+<text x="1024" y="353.5" font-size="15" fill="#1d1d1f">note</text>
+<text x="1210" y="353.5" font-size="13" fill="#6e6e73">VARCHAR(140)</text>
+<line x1="1010" y1="362" x2="1370" y2="362" stroke="#e5e5ea"/>
+<text x="1024" y="380.5" font-size="15" fill="#1d1d1f">created_at</text>
+<text x="1210" y="380.5" font-size="13" fill="#6e6e73">DATETIME(6)</text>
+<rect x="1010" y="110" width="360" height="279" rx="8" fill="none" stroke="#1a4a9c" stroke-width="2"/>
+<rect x="1010" y="480" width="360" height="144" rx="8" fill="#ffffff" stroke="#1a4a9c" stroke-width="2"/>
+<path d="M1010 488 a8 8 0 0 1 8 -8 h344 a8 8 0 0 1 8 8 v28 h-360 z" fill="#1a4a9c"/>
+<text x="1024" y="504" font-size="18" font-weight="700" fill="#ffffff">ledger_entries</text>
+<rect x="1011" y="516" width="358" height="27" fill="#fff4d6"/>
+<text x="1024" y="534.5" font-size="15" font-weight="700" text-decoration="underline" fill="#1d1d1f">transfer_id</text>
+<text x="1210" y="534.5" font-size="13" fill="#6e6e73">BIGINT</text>
+<text x="1358" y="534.5" font-size="12" font-weight="700" text-anchor="end" fill="#8a5a00">PK FK UK1</text>
+<rect x="1011" y="543" width="358" height="27" fill="#fff4d6"/>
+<line x1="1010" y1="543" x2="1370" y2="543" stroke="#e5e5ea"/>
+<text x="1024" y="561.5" font-size="15" font-weight="700" text-decoration="underline" fill="#1d1d1f">line_no</text>
+<text x="1210" y="561.5" font-size="13" fill="#6e6e73">TINYINT</text>
+<text x="1358" y="561.5" font-size="12" font-weight="700" text-anchor="end" fill="#1d1d1f">PK</text>
+<line x1="1010" y1="570" x2="1370" y2="570" stroke="#e5e5ea"/>
+<text x="1024" y="588.5" font-size="15" fill="#1d1d1f">account_id</text>
+<text x="1210" y="588.5" font-size="13" fill="#6e6e73">INT</text>
+<text x="1358" y="588.5" font-size="12" font-weight="700" text-anchor="end" fill="#8a5a00">FK UK1</text>
+<line x1="1010" y1="597" x2="1370" y2="597" stroke="#e5e5ea"/>
+<text x="1024" y="615.5" font-size="15" fill="#1d1d1f">amount</text>
+<text x="1210" y="615.5" font-size="13" fill="#6e6e73">DECIMAL(14,2)</text>
+<rect x="1010" y="480" width="360" height="144" rx="8" fill="none" stroke="#1a4a9c" stroke-width="2"/>
+<rect x="1010" y="740" width="360" height="171" rx="8" fill="#ffffff" stroke="#1a4a9c" stroke-width="2"/>
+<path d="M1010 748 a8 8 0 0 1 8 -8 h344 a8 8 0 0 1 8 8 v28 h-360 z" fill="#1a4a9c"/>
+<text x="1024" y="764" font-size="18" font-weight="700" fill="#ffffff">policies</text>
+<rect x="1011" y="776" width="358" height="27" fill="#fff4d6"/>
+<text x="1024" y="794.5" font-size="15" font-weight="700" text-decoration="underline" fill="#1d1d1f">policy_id</text>
+<text x="1210" y="794.5" font-size="13" fill="#6e6e73">SMALLINT</text>
+<text x="1358" y="794.5" font-size="12" font-weight="700" text-anchor="end" fill="#1d1d1f">PK</text>
+<line x1="1010" y1="803" x2="1370" y2="803" stroke="#e5e5ea"/>
+<text x="1024" y="821.5" font-size="15" fill="#1d1d1f">policy_code</text>
+<text x="1210" y="821.5" font-size="13" fill="#6e6e73">VARCHAR(40)</text>
+<text x="1358" y="821.5" font-size="12" font-weight="700" text-anchor="end" fill="#1d1d1f">UK</text>
+<line x1="1010" y1="830" x2="1370" y2="830" stroke="#e5e5ea"/>
+<text x="1024" y="848.5" font-size="15" fill="#1d1d1f">policy_value</text>
+<text x="1210" y="848.5" font-size="13" fill="#6e6e73">DECIMAL(14,2)</text>
+<line x1="1010" y1="857" x2="1370" y2="857" stroke="#e5e5ea"/>
+<text x="1024" y="875.5" font-size="15" fill="#1d1d1f">unit</text>
+<text x="1210" y="875.5" font-size="13" fill="#6e6e73">ENUM</text>
+<line x1="1010" y1="884" x2="1370" y2="884" stroke="#e5e5ea"/>
+<text x="1024" y="902.5" font-size="15" fill="#1d1d1f">description</text>
+<text x="1210" y="902.5" font-size="13" fill="#6e6e73">VARCHAR(255)</text>
+<rect x="1010" y="740" width="360" height="171" rx="8" fill="none" stroke="#1a4a9c" stroke-width="2"/>
+<rect x="1480" y="110" width="360" height="306" rx="8" fill="#ffffff" stroke="#1a4a9c" stroke-width="2"/>
+<path d="M1480 118 a8 8 0 0 1 8 -8 h344 a8 8 0 0 1 8 8 v28 h-360 z" fill="#1a4a9c"/>
+<text x="1494" y="134" font-size="18" font-weight="700" fill="#ffffff">fraud_alerts</text>
+<rect x="1481" y="146" width="358" height="27" fill="#fff4d6"/>
+<text x="1494" y="164.5" font-size="15" font-weight="700" text-decoration="underline" fill="#1d1d1f">alert_id</text>
+<text x="1680" y="164.5" font-size="13" fill="#6e6e73">BIGINT</text>
+<text x="1828" y="164.5" font-size="12" font-weight="700" text-anchor="end" fill="#1d1d1f">PK</text>
+<line x1="1480" y1="173" x2="1840" y2="173" stroke="#e5e5ea"/>
+<text x="1494" y="191.5" font-size="15" fill="#1d1d1f">transfer_id</text>
+<text x="1680" y="191.5" font-size="13" fill="#6e6e73">BIGINT</text>
+<text x="1828" y="191.5" font-size="12" font-weight="700" text-anchor="end" fill="#8a5a00">FK UK1</text>
+<line x1="1480" y1="200" x2="1840" y2="200" stroke="#e5e5ea"/>
+<text x="1494" y="218.5" font-size="15" fill="#1d1d1f">rule_id</text>
+<text x="1680" y="218.5" font-size="13" fill="#6e6e73">SMALLINT</text>
+<text x="1828" y="218.5" font-size="12" font-weight="700" text-anchor="end" fill="#8a5a00">FK UK1</text>
+<line x1="1480" y1="227" x2="1840" y2="227" stroke="#e5e5ea"/>
+<text x="1494" y="245.5" font-size="15" fill="#1d1d1f">severity</text>
+<text x="1680" y="245.5" font-size="13" fill="#6e6e73">ENUM</text>
+<line x1="1480" y1="254" x2="1840" y2="254" stroke="#e5e5ea"/>
+<text x="1494" y="272.5" font-size="15" fill="#1d1d1f">details</text>
+<text x="1680" y="272.5" font-size="13" fill="#6e6e73">VARCHAR(255)</text>
+<line x1="1480" y1="281" x2="1840" y2="281" stroke="#e5e5ea"/>
+<text x="1494" y="299.5" font-size="15" fill="#1d1d1f">status</text>
+<text x="1680" y="299.5" font-size="13" fill="#6e6e73">ENUM</text>
+<line x1="1480" y1="308" x2="1840" y2="308" stroke="#e5e5ea"/>
+<text x="1494" y="326.5" font-size="15" fill="#1d1d1f">reviewed_by</text>
+<text x="1680" y="326.5" font-size="13" fill="#6e6e73">INT NULL</text>
+<text x="1828" y="326.5" font-size="12" font-weight="700" text-anchor="end" fill="#8a5a00">FK</text>
+<line x1="1480" y1="335" x2="1840" y2="335" stroke="#e5e5ea"/>
+<text x="1494" y="353.5" font-size="15" fill="#1d1d1f">reviewed_at</text>
+<text x="1680" y="353.5" font-size="13" fill="#6e6e73">DATETIME(6)</text>
+<line x1="1480" y1="362" x2="1840" y2="362" stroke="#e5e5ea"/>
+<text x="1494" y="380.5" font-size="15" fill="#1d1d1f">review_note</text>
+<text x="1680" y="380.5" font-size="13" fill="#6e6e73">VARCHAR(255)</text>
+<line x1="1480" y1="389" x2="1840" y2="389" stroke="#e5e5ea"/>
+<text x="1494" y="407.5" font-size="15" fill="#1d1d1f">created_at</text>
+<text x="1680" y="407.5" font-size="13" fill="#6e6e73">DATETIME(6)</text>
+<rect x="1480" y="110" width="360" height="306" rx="8" fill="none" stroke="#1a4a9c" stroke-width="2"/>
+<rect x="1480" y="515" width="360" height="306" rx="8" fill="#ffffff" stroke="#1a4a9c" stroke-width="2"/>
+<path d="M1480 523 a8 8 0 0 1 8 -8 h344 a8 8 0 0 1 8 8 v28 h-360 z" fill="#1a4a9c"/>
+<text x="1494" y="539" font-size="18" font-weight="700" fill="#ffffff">fraud_rules</text>
+<rect x="1481" y="551" width="358" height="27" fill="#fff4d6"/>
+<text x="1494" y="569.5" font-size="15" font-weight="700" text-decoration="underline" fill="#1d1d1f">rule_id</text>
+<text x="1680" y="569.5" font-size="13" fill="#6e6e73">SMALLINT</text>
+<text x="1828" y="569.5" font-size="12" font-weight="700" text-anchor="end" fill="#1d1d1f">PK</text>
+<line x1="1480" y1="578" x2="1840" y2="578" stroke="#e5e5ea"/>
+<text x="1494" y="596.5" font-size="15" fill="#1d1d1f">rule_code</text>
+<text x="1680" y="596.5" font-size="13" fill="#6e6e73">VARCHAR(30)</text>
+<text x="1828" y="596.5" font-size="12" font-weight="700" text-anchor="end" fill="#1d1d1f">UK</text>
+<line x1="1480" y1="605" x2="1840" y2="605" stroke="#e5e5ea"/>
+<text x="1494" y="623.5" font-size="15" fill="#1d1d1f">rule_name</text>
+<text x="1680" y="623.5" font-size="13" fill="#6e6e73">VARCHAR(80)</text>
+<line x1="1480" y1="632" x2="1840" y2="632" stroke="#e5e5ea"/>
+<text x="1494" y="650.5" font-size="15" fill="#1d1d1f">description</text>
+<text x="1680" y="650.5" font-size="13" fill="#6e6e73">VARCHAR(255)</text>
+<line x1="1480" y1="659" x2="1840" y2="659" stroke="#e5e5ea"/>
+<text x="1494" y="677.5" font-size="15" fill="#1d1d1f">severity</text>
+<text x="1680" y="677.5" font-size="13" fill="#6e6e73">ENUM</text>
+<line x1="1480" y1="686" x2="1840" y2="686" stroke="#e5e5ea"/>
+<text x="1494" y="704.5" font-size="15" fill="#1d1d1f">amount_threshold</text>
+<text x="1680" y="704.5" font-size="13" fill="#6e6e73">DECIMAL(14,2)</text>
+<line x1="1480" y1="713" x2="1840" y2="713" stroke="#e5e5ea"/>
+<text x="1494" y="731.5" font-size="15" fill="#1d1d1f">count_threshold</text>
+<text x="1680" y="731.5" font-size="13" fill="#6e6e73">INT</text>
+<line x1="1480" y1="740" x2="1840" y2="740" stroke="#e5e5ea"/>
+<text x="1494" y="758.5" font-size="15" fill="#1d1d1f">window_minutes</text>
+<text x="1680" y="758.5" font-size="13" fill="#6e6e73">INT</text>
+<line x1="1480" y1="767" x2="1840" y2="767" stroke="#e5e5ea"/>
+<text x="1494" y="785.5" font-size="15" fill="#1d1d1f">factor</text>
+<text x="1680" y="785.5" font-size="13" fill="#6e6e73">DECIMAL(6,2)</text>
+<line x1="1480" y1="794" x2="1840" y2="794" stroke="#e5e5ea"/>
+<text x="1494" y="812.5" font-size="15" fill="#1d1d1f">is_active</text>
+<text x="1680" y="812.5" font-size="13" fill="#6e6e73">BOOLEAN</text>
+<rect x="1480" y="515" width="360" height="306" rx="8" fill="none" stroke="#1a4a9c" stroke-width="2"/>
+<g font-size="14" fill="#1d1d1f"><rect x="540" y="1128" width="1170" height="60" rx="8" fill="#fafafa" stroke="#c7c7cc"/><rect x="558" y="1142" width="40" height="20" fill="#fff4d6" stroke="#c7c7cc"/><text x="608" y="1157">PK: primary key (underlined)</text><text x="850" y="1157"><tspan font-weight="700" fill="#8a5a00">FK</tspan>: foreign key</text><text x="1000" y="1157"><tspan font-weight="700">UK</tspan>: unique, <tspan font-weight="700">UK1</tspan>: unique together</text><circle cx="1285" cy="1152" r="3.5" fill="#3c3c43"/><path d="M1289 1152 H1355" stroke="#3c3c43" stroke-width="1.5" marker-end="url(#arrow)"/><text x="1367" y="1157">foreign key points to the key it references</text></g>
+</svg>

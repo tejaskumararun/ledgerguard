@@ -1,0 +1,16 @@
+# Versions current on PyPI on 26 September 2026. Pin exact versions after installing.
+fastapi>=0.141
+uvicorn[standard]>=0.54
+jinja2>=3.1.6
+python-multipart>=0.0.32
+itsdangerous>=2.2
+mysql-connector-python>=26.7
+pwdlib[argon2]>=0.3.1
+python-dotenv>=1.2
+
+# tests
+pytest>=9.1
+httpx>=0.28
+
+# charts for the race demonstration and report
+matplotlib>=3.10
