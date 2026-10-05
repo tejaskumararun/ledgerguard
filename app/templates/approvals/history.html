@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% from "approvals/_describe.html" import describe %}
+{% block title %}Decided requests{% endblock %}
+{% block main_class %}wide{% endblock %}
+{% block content %}
+<h1>Decided requests</h1>
+<p><a href="/approvals">Back to the queue</a> · <span class="muted">The newest {{ limit }}.</span></p>
+
+{% if requests %}
+<table>
+  <thead>
+    <tr><th>Request</th><th>Change</th><th>Maker</th><th>Checker</th><th>Decision</th></tr>
+  </thead>
+  <tbody>
+  {% for r in requests %}
+    <tr class="decided">
+      <td>#{{ r.approval_id }}<br><span class="muted">{{ labels[r.change_type] }}</span></td>
+      <td>{{ describe(r) }}<br><span class="muted">Reason: {{ r.reason }}</span></td>
+      <td>{{ r.requested_by_name }}<br><span class="muted">{{ r.requested_at | when }}</span></td>
+      <td>{{ r.decided_by_name }}<br><span class="muted">{{ r.decided_at | when }}</span></td>
+      <td><strong class="{{ 'credit' if r.status == 'APPROVED' else 'debit' }}">{{ r.status | lower | capitalize }}</strong>
+        {% if r.decision_note %}<br><span class="muted">{{ r.decision_note }}</span>{% endif %}</td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% else %}
+  <p class="muted">No decided requests yet.</p>
+{% endif %}
+{% endblock %}

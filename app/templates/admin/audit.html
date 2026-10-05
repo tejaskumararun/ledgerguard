@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+{% block title %}Audit log{% endblock %}
+{% block main_class %}wide{% endblock %}
+{% block content %}
+<h1>Audit log</h1>
+<p class="muted">One row per changed column, written by triggers. Append-only: no one can edit
+  or delete these rows through the database login the app uses.</p>
+
+<form method="get" action="/admin/audit" class="filters">
+  <label for="table">Table</label>
+  <select id="table" name="table">
+    <option value="">Any</option>
+    {% for t in tables %}<option value="{{ t }}" {% if t == table %}selected{% endif %}>{{ t }}</option>{% endfor %}
+  </select>
+  <label for="record">Record id</label>
+  <input id="record" name="record" value="{{ record }}" inputmode="numeric" size="8">
+  <button type="submit">Filter</button>
+</form>
+
+{% if rows %}
+<table>
+  <thead>
+    <tr><th>When</th><th>Who</th><th>Table</th><th>Record</th><th>Column</th><th>Old</th><th>New</th></tr>
+  </thead>
+  <tbody>
+  {% for r in rows %}
+    <tr class="audit-row">
+      <td>{{ r.created_at | when }}</td>
+      <td>{% if r.actor_name %}{{ r.actor_name }} <span class="muted">{{ r.actor_role | lower }}</span>
+          {% else %}<span class="muted">system</span>{% endif %}</td>
+      <td>{{ r.table_name }}</td>
+      <td>{% if r.table_name == "accounts" %}<a href="/analyst/accounts/{{ r.record_id }}">{{ r.record_id }}</a>
+          {% elif r.table_name == "fraud_alerts" %}<a href="/analyst/alerts/{{ r.record_id }}">{{ r.record_id }}</a>
+          {% else %}{{ r.record_id }}{% endif %}</td>
+      <td>{{ r.column_name }}</td>
+      <td class="muted">{{ r.old_value if r.old_value is not none else "—" }}</td>
+      <td><strong>{{ r.new_value if r.new_value is not none else "—" }}</strong></td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+<p>
+  {% if paged %}<a href="/admin/audit?table={{ table }}&amp;record={{ record }}">Newest</a>{% endif %}
+  {% if older %}<a href="/admin/audit?table={{ table }}&amp;record={{ record }}&amp;before={{ older }}" rel="next">Older</a>{% endif %}
+</p>
+{% else %}
+  <p class="muted">No audit rows match.</p>
+{% endif %}
+{% endblock %}

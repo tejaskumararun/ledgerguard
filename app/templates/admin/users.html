@@ -1,0 +1,75 @@
+{% extends "base.html" %}
+{% block title %}Users{% endblock %}
+{% block main_class %}wide{% endblock %}
+{% block content %}
+<h1>Users</h1>
+<table>
+  <thead>
+    <tr><th>User</th><th>Role</th><th>Login</th><th>Wallet</th><th>Manage</th></tr>
+  </thead>
+  <tbody>
+  {% for u in users %}
+    <tr class="user-row" id="user-{{ u.user_id }}">
+      <td>{{ u.full_name }}<br><span class="muted">{{ u.email }} · {{ u.phone }}</span></td>
+      <td>{{ u.role | lower }}
+        {% if u.pending_role %}<br><span class="muted">&rarr; {{ u.pending_role.new_value | lower }}
+          waiting (<a href="/approvals">#{{ u.pending_role.approval_id }}</a>)</span>{% endif %}</td>
+      <td>{% if u.is_active %}active{% else %}<strong class="debit">disabled</strong>{% endif %}</td>
+      <td>{% if u.account_id %}<a href="/analyst/accounts/{{ u.account_id }}">{{ u.account_no }}</a>
+          {% if u.wallet_status == "FROZEN" %}<span class="debit">frozen</span>{% endif %}
+          {% else %}<span class="muted">none</span>{% endif %}</td>
+      <td>
+        {% if u.user_id != user.user_id %}
+          <form method="post" action="/admin/users/{{ u.user_id }}/active" class="inline">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+            <input type="hidden" name="active" value="{{ '0' if u.is_active else '1' }}">
+            <button type="submit" class="link">{{ "Disable" if u.is_active else "Enable" }}</button>
+          </form>
+          {% if not u.pending_role %}
+          <details>
+            <summary>Change role</summary>
+            <form method="post" action="/admin/users/{{ u.user_id }}/role" class="stack">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+              <select name="new_role" aria-label="New role">
+                {% for r in roles if r != u.role %}<option value="{{ r }}">{{ r | lower }}</option>{% endfor %}
+              </select>
+              <input name="reason" maxlength="255" placeholder="Reason" aria-label="Reason" autocomplete="off">
+              <button type="submit">Request role change</button>
+            </form>
+          </details>
+          {% endif %}
+        {% else %}<span class="muted">you</span>{% endif %}
+      </td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+
+<h2>Add a staff login</h2>
+<p class="muted">The person starts as a customer with no wallet. A second admin approves the
+  role before they can use staff pages.</p>
+<form method="post" action="/admin/users" class="stack" novalidate>
+  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+  <label for="full_name">Full name</label>
+  <input id="full_name" name="full_name" value="{{ form.full_name or '' }}" maxlength="100">
+  {% if errors.full_name %}<p class="field-error">{{ errors.full_name }}</p>{% endif %}
+  <label for="email">Email</label>
+  <input id="email" name="email" type="email" value="{{ form.email or '' }}" maxlength="255">
+  {% if errors.email %}<p class="field-error">{{ errors.email }}</p>{% endif %}
+  <label for="phone">Phone (10 digits)</label>
+  <input id="phone" name="phone" value="{{ form.phone or '' }}" inputmode="numeric" maxlength="10">
+  {% if errors.phone %}<p class="field-error">{{ errors.phone }}</p>{% endif %}
+  <label for="password">Starting password (at least 8 characters)</label>
+  <input id="password" name="password" type="password" autocomplete="new-password">
+  {% if errors.password %}<p class="field-error">{{ errors.password }}</p>{% endif %}
+  <label for="role">Role</label>
+  <select id="role" name="role">
+    {% for r in staff_roles %}<option value="{{ r }}" {% if form.role == r %}selected{% endif %}>{{ r | lower }}</option>{% endfor %}
+  </select>
+  {% if errors.role %}<p class="field-error">{{ errors.role }}</p>{% endif %}
+  <label for="reason">Reason</label>
+  <input id="reason" name="reason" value="{{ form.reason or '' }}" maxlength="255" autocomplete="off">
+  {% if errors.reason %}<p class="field-error">{{ errors.reason }}</p>{% endif %}
+  <button type="submit">Create login and request role</button>
+</form>
+{% endblock %}

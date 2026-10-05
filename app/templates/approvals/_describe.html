@@ -1,0 +1,21 @@
+{# What a request changes, in words. Shared by the queue and the history. #}
+{% macro describe(r) %}
+  {% if r.change_type == "UNFREEZE_WALLET" %}
+    <a href="/analyst/accounts/{{ r.target_id }}">{{ r.wallet_owner }} · {{ r.wallet_no }}</a>
+    (now {{ r.wallet_status | lower }})
+  {% elif r.change_type == "REVERSE_TRANSFER" %}
+    <a href="/analyst/transfers/{{ r.target_id }}">Transfer {{ r.target_id }}</a>:
+    {{ r.t_amount | inr }} from {{ r.t_from }} to {{ r.t_to }} on {{ r.t_created | when }}
+    {% if r.t_note %}({{ r.t_note }}){% endif %}.
+    {% if r.reversal_id %}Reversed by <a href="/analyst/transfers/{{ r.reversal_id }}">transfer {{ r.reversal_id }}</a>.
+    {% else %}Sends {{ r.t_amount | inr }} back to {{ r.t_from }}.{% endif %}
+  {% elif r.change_type == "UPDATE_RULE" %}
+    {{ r.rule_name }}: {{ r.field_name }} {% if r.current_value is defined %}{{ r.current_value }} {% endif %}&rarr; <strong>{{ r.new_value }}</strong>
+  {% elif r.change_type == "UPDATE_POLICY" %}
+    {{ r.policy_code }}{% if r.status == "PENDING" %}: {{ r.policy_value }}{% endif %}
+    &rarr; <strong>{{ r.new_value }}</strong> <span class="muted">{{ r.policy_unit | lower }}</span>
+  {% elif r.change_type == "CHANGE_ROLE" %}
+    {{ r.target_user }}{% if r.status == "PENDING" %}: {{ r.target_role | lower }}{% endif %}
+    &rarr; <strong>{{ r.new_value | lower }}</strong>
+  {% endif %}
+{% endmacro %}

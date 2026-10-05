@@ -58,30 +58,38 @@ def file_request(request: Request, change_type: str = Form(""), target_id: int =
 
 # -- the queue and decisions (the checker) -------------------------------------------
 
+# target_id names a wallet, a transfer, a rule, a policy or a user depending
+# on change_type (so it can't be a foreign key): one conditional LEFT JOIN per
+# kind resolves it. Shared by the queue and the history; each adds its own
+# fixed WHERE and ORDER BY (constants, never user input).
+REQUESTS_SQL = (
+    "SELECT r.approval_id, r.change_type, r.target_id, r.field_name, r.new_value, r.reason, "
+    "       r.status, r.requested_by, r.requested_at, rq.full_name AS requested_by_name, "
+    "       r.decided_at, r.decision_note, ck.full_name AS decided_by_name, "
+    "       wa.account_no AS wallet_no, wu.full_name AS wallet_owner, wa.status AS wallet_status, "
+    "       td.amount AS t_amount, td.from_name AS t_from, td.to_name AS t_to, "
+    "       td.created_at AS t_created, td.note AS t_note, rv.transfer_id AS reversal_id, "
+    "       fr.rule_name, pol.policy_code, pol.policy_value, pol.unit AS policy_unit, "
+    "       tu.full_name AS target_user, tu.role AS target_role "
+    "FROM approval_requests r "
+    "JOIN users rq ON rq.user_id = r.requested_by "
+    "LEFT JOIN users ck ON ck.user_id = r.decided_by "
+    "LEFT JOIN accounts wa ON r.change_type = 'UNFREEZE_WALLET' AND wa.account_id = r.target_id "
+    "LEFT JOIN users wu ON wu.user_id = wa.user_id "
+    "LEFT JOIN v_transfer_details td "
+    "       ON r.change_type = 'REVERSE_TRANSFER' AND td.transfer_id = r.target_id "
+    "LEFT JOIN transfers rv "
+    "       ON r.change_type = 'REVERSE_TRANSFER' AND rv.reverses_transfer_id = r.target_id "
+    "LEFT JOIN fraud_rules fr ON r.change_type = 'UPDATE_RULE' AND fr.rule_id = r.target_id "
+    "LEFT JOIN policies pol ON r.change_type = 'UPDATE_POLICY' AND pol.policy_id = r.target_id "
+    "LEFT JOIN users tu ON r.change_type = 'CHANGE_ROLE' AND tu.user_id = r.target_id ")
+HISTORY_LIMIT = 100
+
+
 def pending_requests(conn, user) -> list[dict]:
-    """Pending requests, oldest first. target_id names a wallet, a transfer, a
-    rule, a policy or a user depending on change_type (so it can't be a
-    foreign key): one conditional LEFT JOIN per kind resolves it."""
-    rows = fetch_all(
-        conn,
-        "SELECT r.approval_id, r.change_type, r.target_id, r.field_name, r.new_value, r.reason, "
-        "       r.requested_by, r.requested_at, rq.full_name AS requested_by_name, "
-        "       wa.account_no AS wallet_no, wu.full_name AS wallet_owner, wa.status AS wallet_status, "
-        "       td.amount AS t_amount, td.from_name AS t_from, td.to_name AS t_to, "
-        "       td.created_at AS t_created, td.note AS t_note, "
-        "       fr.rule_name, pol.policy_code, pol.policy_value, pol.unit AS policy_unit, "
-        "       tu.full_name AS target_user, tu.role AS target_role "
-        "FROM approval_requests r "
-        "JOIN users rq ON rq.user_id = r.requested_by "
-        "LEFT JOIN accounts wa ON r.change_type = 'UNFREEZE_WALLET' AND wa.account_id = r.target_id "
-        "LEFT JOIN users wu ON wu.user_id = wa.user_id "
-        "LEFT JOIN v_transfer_details td "
-        "       ON r.change_type = 'REVERSE_TRANSFER' AND td.transfer_id = r.target_id "
-        "LEFT JOIN fraud_rules fr ON r.change_type = 'UPDATE_RULE' AND fr.rule_id = r.target_id "
-        "LEFT JOIN policies pol ON r.change_type = 'UPDATE_POLICY' AND pol.policy_id = r.target_id "
-        "LEFT JOIN users tu ON r.change_type = 'CHANGE_ROLE' AND tu.user_id = r.target_id "
-        "WHERE r.status = 'PENDING' "
-        "ORDER BY r.requested_at, r.approval_id")
+    """Pending requests, oldest first, with what this user may do to each."""
+    rows = fetch_all(conn, REQUESTS_SQL + "WHERE r.status = 'PENDING' "
+                                          "ORDER BY r.requested_at, r.approval_id")
     # The current value of a rule setting, for "5 -> 4". field_name is one of
     # six columns the procedure allowed, so pick it from a fetched row in Python
     # rather than building SQL from it.
@@ -104,6 +112,17 @@ def approvals_page(request, conn, user, status_code=200, **context):
 @router.get("/approvals")
 def approvals(request: Request, user: dict = Depends(require_staff), conn=Depends(get_conn)):
     return approvals_page(request, conn, user)
+
+
+@router.get("/approvals/history")
+def history(request: Request, conn=Depends(get_conn)):
+    """Decided requests, newest first, with maker, checker and note."""
+    rows = fetch_all(conn, REQUESTS_SQL + "WHERE r.status <> 'PENDING' "
+                                          "ORDER BY r.decided_at DESC, r.approval_id DESC "
+                                          "LIMIT %s",
+                     (HISTORY_LIMIT,))
+    return render(request, "approvals/history.html",
+                  {"requests": rows, "labels": CHANGE_LABELS, "limit": HISTORY_LIMIT})
 
 
 @router.post("/approvals/{approval_id}", dependencies=[Depends(verify_csrf)])

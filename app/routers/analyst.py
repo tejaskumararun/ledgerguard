@@ -2,12 +2,15 @@
 and freezing. The router-level guard runs require_staff for every route in
 this file, so a new route can't forget it. The acting analyst always comes
 from the session, never from a form."""
+import re
+from decimal import Decimal
+
 import mysql.connector
 from fastapi import APIRouter, Depends, Form, HTTPException, Request
 from fastapi.responses import RedirectResponse
 
-from app.db import (call_procedure, effective_limits, fetch_all, fetch_one, get_conn,
-                    recent_entries, user_message)
+from app.db import (call_procedure, call_request_change, effective_limits, fetch_all, fetch_one,
+                    get_conn, recent_entries, user_message)
 from app.security import require_staff, safe_back, verify_csrf
 from app.templating import flash, render
 
@@ -181,6 +184,122 @@ def freeze_wallet(request: Request, account_id: int, back: str = Form(""),
         raise
     flash(request, "Wallet frozen. Unfreezing it will need a second person's approval.")
     return RedirectResponse(safe_back(back, f"/analyst/accounts/{account_id}"), status_code=303)
+
+
+# -- fraud rules -------------------------------------------------------------------
+
+# The settings each rule's SQL actually reads (see sp_evaluate_fraud_rules and
+# chk_rules_params); severity and is_active apply to every rule.
+RULE_FIELDS = {
+    "VELOCITY": ("count_threshold", "window_minutes"),
+    "AMOUNT_SPIKE": ("amount_threshold", "count_threshold", "window_minutes", "factor"),
+    "NEW_PAYEE_LARGE": ("amount_threshold",),
+    "BALANCE_DRAIN": ("amount_threshold", "factor"),
+}
+COMMON_FIELDS = ("severity", "is_active")
+FIELD_LABELS = {"severity": "Severity", "is_active": "Active",
+                "amount_threshold": "Amount threshold (₹)", "count_threshold": "Count threshold",
+                "window_minutes": "Window (minutes)", "factor": "Factor"}
+WHOLE_RE = re.compile(r"[0-9]+")
+DECIMAL_RE = re.compile(r"[0-9]+(\.[0-9]{1,2})?")
+MAX_WINDOW_MINUTES = 525_600        # a year: a sanity bound, not a database rule
+
+
+def check_rule_value(rule_code, field, value) -> str | None:
+    """None if `value` is a sensible new `field` for this rule, else a message.
+    sp_request_change only checks the shape (digits, LOW/MEDIUM/HIGH); the
+    CHECK constraints (count >= 1, a drain factor <= 1, ...) would only fail
+    when the change is approved, in the checker's face. So check meaning here."""
+    if field not in COMMON_FIELDS + RULE_FIELDS[rule_code]:
+        return "This rule doesn't use that setting."
+    if field == "severity":
+        return None if value in ("LOW", "MEDIUM", "HIGH") else "Choose LOW, MEDIUM or HIGH."
+    if field == "is_active":
+        return None if value in ("0", "1") else "Choose on or off."
+    if field in ("count_threshold", "window_minutes"):
+        top = MAX_WINDOW_MINUTES if field == "window_minutes" else 1_000_000
+        if not WHOLE_RE.fullmatch(value) or not 1 <= int(value) <= top:
+            return f"Enter a whole number from 1 to {top:,}."
+        return None
+    if not DECIMAL_RE.fullmatch(value):
+        return "Enter a number with at most 2 decimals."
+    number = Decimal(value)
+    if field == "amount_threshold" and number > Decimal("999999999999.99"):
+        return "That amount is too large."
+    if field == "factor":
+        top = Decimal("1") if rule_code == "BALANCE_DRAIN" else Decimal("9999.99")
+        if not 0 < number <= top:
+            return f"Enter a factor above 0 and at most {top}."
+    return None
+
+
+def rules_page(request, conn, status_code=200, **context):
+    rules = fetch_all(conn, "SELECT * FROM fraud_rules ORDER BY rule_id")
+    pending = fetch_all(conn,
+                        "SELECT r.approval_id, r.target_id, r.field_name, r.new_value, r.requested_at, "
+                        "       u.full_name AS requested_by_name "
+                        "FROM approval_requests r JOIN users u ON u.user_id = r.requested_by "
+                        "WHERE r.change_type = 'UPDATE_RULE' AND r.status = 'PENDING' "
+                        "ORDER BY r.approval_id")
+    for rule in rules:
+        rule["fields"] = COMMON_FIELDS + RULE_FIELDS[rule["rule_code"]]
+        rule["pending"] = [p for p in pending if p["target_id"] == rule["rule_id"]]
+    return render(request, "analyst/rules.html",
+                  {"rules": rules, "labels": FIELD_LABELS, "form": {}, "errors": {}, **context},
+                  status_code=status_code)
+
+
+@router.get("/rules")
+def rules(request: Request, conn=Depends(get_conn)):
+    return rules_page(request, conn)
+
+
+@router.post("/rules", dependencies=[Depends(verify_csrf)])
+def request_rule_change(request: Request, rule_id: int = Form(0), field: str = Form(""),
+                        new_value: str = Form(""), reason: str = Form(""),
+                        user: dict = Depends(require_staff), conn=Depends(get_conn)):
+    """A threshold change becomes an UPDATE_RULE request: one field per
+    request, applied only when a second analyst or admin approves it."""
+    rule = fetch_one(conn, "SELECT rule_id, rule_code FROM fraud_rules WHERE rule_id = %s", (rule_id,))
+    if rule is None:
+        raise HTTPException(status_code=404)
+    new_value, reason = new_value.strip(), reason.strip()
+    form = {"rule_id": rule_id, "field": field, "new_value": new_value, "reason": reason}
+    errors = {}
+    problem = check_rule_value(rule["rule_code"], field, new_value)
+    if problem:
+        errors["new_value"] = problem
+    if not 1 <= len(reason) <= 255:
+        errors["reason"] = "Give a reason (at most 255 characters)."
+    if errors:
+        return rules_page(request, conn, 400, form=form, errors=errors)
+
+    try:
+        approval_id = call_request_change(conn, user["user_id"], "UPDATE_RULE", rule_id,
+                                          field, new_value, reason)
+    except mysql.connector.Error as err:
+        message, status = user_message(err)
+        if status >= 500:
+            raise
+        return rules_page(request, conn, status, form=form, errors={"new_value": message})
+    flash(request, f"Request #{approval_id} filed. A different analyst or admin must approve it.")
+    return RedirectResponse("/analyst/rules", status_code=303)
+
+
+# -- ledger health check -------------------------------------------------------------
+
+@router.get("/ledger-check")
+def ledger_check(request: Request, conn=Depends(get_conn)):
+    """sp_verify_ledger: entries sum to zero, transfers match their lines,
+    cached balances match the ledger, reversals mirror their payments."""
+    checks = call_procedure(conn, "CALL sp_verify_ledger()")
+    # The procedure is a UNION ALL: the first row measures rupees (a SUM), the
+    # rest count rows. A UNION column has one type, so MySQL widens the counts
+    # to DECIMAL too (1 comes back as 1.00). Show each as what it is.
+    for position, check in enumerate(checks):
+        check["is_rupees"] = position == 0
+    return render(request, "analyst/ledger_check.html",
+                  {"checks": checks, "all_pass": all(c["result"] == "PASS" for c in checks)})
 
 
 # -- transfers ---------------------------------------------------------------------

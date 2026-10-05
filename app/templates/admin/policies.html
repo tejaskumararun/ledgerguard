@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{% block title %}Policies{% endblock %}
+{% block main_class %}wide{% endblock %}
+{% block content %}
+{% macro show(p) -%}
+  {%- if p.unit == "RUPEES" -%}{{ p.policy_value | inr }}
+  {%- elif p.unit == "PERCENT" -%}{{ p.number_text }}%
+  {%- else -%}{{ p.number_text }} hours{%- endif -%}
+{%- endmacro %}
+<h1>Policies</h1>
+<p class="muted">System-wide settings for limits, new-payee cooling and fees. A change is a
+  request that a different admin must approve; it applies the moment it is approved.</p>
+
+<table>
+  <thead><tr><th>Policy</th><th class="num">Value</th><th>Change</th></tr></thead>
+  <tbody>
+  {% for p in policies %}
+    {% set mine = form.policy_id == p.policy_id %}
+    <tr class="policy-row" id="policy-{{ p.policy_code }}">
+      <td><strong>{{ p.policy_code }}</strong><br><span class="muted">{{ p.description }}</span>
+        {% for w in p.pending %}
+          <br>Waiting: &rarr; <strong>{{ w.new_value }}</strong>, requested by {{ w.requested_by_name }}
+          (<a href="/approvals">#{{ w.approval_id }}</a>)
+        {% endfor %}
+      </td>
+      <td class="num">{{ show(p) }}</td>
+      <td>
+        <details {% if mine %}open{% endif %}>
+          <summary>Request a change</summary>
+          <form method="post" action="/admin/policies" class="stack" novalidate>
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+            <input type="hidden" name="policy_id" value="{{ p.policy_id }}">
+            <input name="new_value" aria-label="New value ({{ p.unit | lower }})" placeholder="New value ({{ p.unit | lower }})"
+                   value="{{ form.new_value if mine else '' }}" autocomplete="off">
+            {% if mine and errors.new_value %}<p class="field-error">{{ errors.new_value }}</p>{% endif %}
+            <input name="reason" aria-label="Reason" placeholder="Reason" maxlength="255"
+                   value="{{ form.reason if mine else '' }}" autocomplete="off">
+            {% if mine and errors.reason %}<p class="field-error">{{ errors.reason }}</p>{% endif %}
+            <button type="submit">Request change</button>
+          </form>
+        </details>
+      </td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% endblock %}

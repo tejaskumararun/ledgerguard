@@ -1,4 +1,5 @@
 """Small helpers shared by the web tests."""
+import html
 import re
 
 DEMO_PASSWORD = "demo1234"          # every seed user's password (db/seed.sql)
@@ -25,9 +26,11 @@ def scalar(conn, sql, params=()):
 
 
 def text_of(page) -> str:
-    """The page with runs of whitespace collapsed, for matching sentences
-    that a template wraps over several lines."""
-    return " ".join(page.text.split())
+    """The page's visible text, roughly as a reader sees it: tags removed,
+    entities such as &rarr; decoded, runs of whitespace collapsed. For
+    matching sentences that a template wraps over lines or splits over tags."""
+    text = html.unescape(re.sub(r"<[^>]+>", " ", page.text))
+    return " ".join(text.split())
 
 
 def login(client, email, password=DEMO_PASSWORD):
