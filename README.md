@@ -37,5 +37,5 @@ Full setup: `KICKOFF.md`. Implementation spec: `docs/SPEC.md`.
 | Part | Status |
 | --- | --- |
 | Database layer (`db/`) | Done: 87 tests passing on MySQL 8.0; 69 on MariaDB 10.11 (all but the privilege tests) |
-| Web app (`app/`) | To build |
-| Race demonstration (`scripts/race_test.py`) | Planned |
+| Web app (`app/`) | Done: customer and staff screens, 290 web tests in `tests/web/` (MySQL 8.0; not yet run on MariaDB) |
+| Race demonstration (`scripts/race_test.py`) | In progress |

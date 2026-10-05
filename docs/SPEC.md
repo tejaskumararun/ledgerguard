@@ -2,7 +2,7 @@
 
 LedgerGuard is a web-based digital wallet with a double-entry ledger, ACID transfers, real-time fraud rules, spending limits, maker-checker approvals and an append-only audit log. It is a DBMS course project that will later feed a machine-learning fraud project (placement plan P2).
 
-**Status (27 September 2026):** the database layer in `db/` is written and passes 87 automated tests in `tests/` on MySQL 8.0.46, and 69 on MariaDB 10.11 (all but the MySQL-only privilege tests). The web application, the race demonstration and the web tests are still to build. The full proposal (ER model, mapping, normalization) is in `docs/PROPOSAL.md`.
+**Status (5 October 2026):** the database layer in `db/` passes 87 automated tests in `tests/` on MySQL 8.0.46, and 69 on MariaDB 10.11 (all but the MySQL-only privilege tests). The web application (sections 4.1 to 4.6) is built and passes 290 web tests in `tests/web/` on MySQL 8.0, including the demonstration of section 7 as one end-to-end test. The race demonstration (section 5) is in progress. The full proposal (ER model, mapping, normalization) is in `docs/PROPOSAL.md`.
 
 ---
 
@@ -32,6 +32,8 @@ ledgerguard/
     config.py          settings read from the environment
     db.py              connection pool, query helpers, procedure calls, error mapping
     security.py        password hashing, session user, role guards, CSRF token
+    formatting.py      amounts from forms (parse_amount), fee preview, the inr and when filters
+    templating.py      the Jinja environment, render() and flash messages
     routers/
       auth.py          register, login, logout
       customer.py      dashboard, deposit, withdraw, send, receipts, payees, limits, freeze, statement
@@ -41,8 +43,8 @@ ledgerguard/
     templates/         base.html plus one template per page
     static/style.css
   db/                  DONE: schema.sql, seed.sql, app_user.sql, extended/money_trail.sql
-  scripts/race_test.py TO BUILD: the race demonstration (section 5)
-  tests/               DONE: database tests. TO BUILD: tests/web/ (section 6)
+  scripts/race_test.py IN PROGRESS: the race demonstration (section 5)
+  tests/               DONE: database tests and tests/web/ (section 6)
   docs/                SPEC.md (this file), PROPOSAL.md, diagrams
 ```
 

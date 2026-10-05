@@ -12,5 +12,5 @@ python-dotenv==1.2.3
 pytest==9.1.1
 httpx2==2.13.1                  # Starlette's TestClient; replaces httpx (deprecated there)
 
-# charts for the race demonstration and report (pin when installed, milestone 4)
-matplotlib>=3.10
+# the race demonstration's chart (scripts/race_test.py -> docs/race-result.png)
+matplotlib==3.11.2
