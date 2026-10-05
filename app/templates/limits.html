@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% block title %}Spending limits{% endblock %}
+{% block content %}
+<h1>Spending limits</h1>
+<p class="muted">Lowering a limit applies at once. Raising one waits {{ delay_hours }} hours,
+  so someone who takes over your wallet can't raise the limit and empty it.</p>
+{% if error %}<p class="flash error">{{ error }}</p>{% endif %}
+
+<table>
+  {% for limit_type, label in [("PER_TRANSFER", "Per transfer"), ("DAILY", "Daily (any 24 hours)")] %}
+    {% set limit = limits[limit_type] %}
+    <tr>
+      <th>{{ label }}</th>
+      <td class="num">{{ limit.effective_amount | inr }}</td>
+      <td class="muted">
+        {% if limit.pending_amount is not none %}
+          Raising to {{ limit.pending_amount | inr }} from {{ limit.pending_from | when }}
+        {% elif limit.is_default %}default{% else %}set by you{% endif %}
+      </td>
+    </tr>
+  {% endfor %}
+</table>
+
+<h2>Change a limit</h2>
+<form method="post" action="/limits" class="stack" novalidate>
+  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+  <label for="limit_type">Limit</label>
+  <select id="limit_type" name="limit_type">
+    <option value="PER_TRANSFER" {% if form.limit_type == "PER_TRANSFER" %}selected{% endif %}>Per transfer</option>
+    <option value="DAILY" {% if form.limit_type == "DAILY" %}selected{% endif %}>Daily</option>
+  </select>
+  {% if errors.limit_type %}<p class="field-error">{{ errors.limit_type }}</p>{% endif %}
+  <label for="amount">New limit (₹)</label>
+  <input id="amount" name="amount" value="{{ form.amount or '' }}" inputmode="decimal"
+         autocomplete="off" required>
+  {% if errors.amount %}<p class="field-error">{{ errors.amount }}</p>{% endif %}
+  <button type="submit">Change limit</button>
+</form>
+<p><a href="/dashboard">Back to your wallet</a></p>
+{% endblock %}

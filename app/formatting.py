@@ -10,10 +10,11 @@ PAISE = Decimal("0.01")
 AMOUNT_RE = re.compile(r"[0-9]+(\.[0-9]{1,2})?")
 
 
-def parse_amount(text: str, maximum: Decimal) -> Decimal:
+def parse_amount(text: str, maximum: Decimal, too_large: str | None = None) -> Decimal:
     """Form text -> Decimal rupees, or ValueError with a message for the form.
     Accepts '1,000', '₹500' and '499.5'; refuses anything that is not a plain
-    number with at most 2 decimals, zero, or more than `maximum`."""
+    number with at most 2 decimals, zero, or more than `maximum` (with the
+    message `too_large`, if given)."""
     cleaned = text.strip().removeprefix("₹").strip().replace(",", "")
     if not AMOUNT_RE.fullmatch(cleaned):
         raise ValueError("Enter an amount in rupees, like 500 or 499.50.")
@@ -21,7 +22,7 @@ def parse_amount(text: str, maximum: Decimal) -> Decimal:
     if amount <= 0:
         raise ValueError("Enter an amount greater than zero.")
     if amount > maximum:
-        raise ValueError(f"The most you can move at once is {inr(maximum)}.")
+        raise ValueError(too_large or f"The most you can move at once is {inr(maximum)}.")
     return amount
 
 

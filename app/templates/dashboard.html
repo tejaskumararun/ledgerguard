@@ -18,6 +18,7 @@
   <a href="/payees">Payees</a>
   <a href="/limits">Limits</a>
   <a href="/statement">Statement</a>
+  {% if account.status == "ACTIVE" %}<a href="/freeze">Freeze my wallet</a>{% endif %}
 </nav>
 
 <h2>Spending limits</h2>

@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+{% block title %}Statement{% endblock %}
+{% block content %}
+<h1>Statement</h1>
+<p class="muted">Wallet {{ account.account_no }}</p>
+
+<form method="get" action="/statement" class="filters">
+  <label for="from">From</label>
+  <input id="from" name="from" type="date" value="{{ date_from }}">
+  <label for="to">To</label>
+  <input id="to" name="to" type="date" value="{{ date_to }}">
+  <button type="submit">Show</button>
+  {% if not error %}
+    <a href="/statement?from={{ date_from }}&amp;to={{ date_to }}&amp;format=csv">Download CSV</a>
+  {% endif %}
+</form>
+{% if error %}<p class="flash error">{{ error }}</p>{% endif %}
+
+{% if rows %}
+<p>Opening balance {{ opening | inr }} · Closing balance {{ closing | inr }}</p>
+<table>
+  <thead>
+    <tr><th>When</th><th>What</th><th class="num">Amount</th><th class="num">Balance</th></tr>
+  </thead>
+  <tbody>
+  {% for r in rows %}
+    <tr class="entry">
+      <td><a href="/transfers/{{ r.transfer_id }}">{{ r.created_at | when }}</a></td>
+      <td>
+        {% if r.transfer_type == "DEPOSIT" %}Added from your bank
+        {% elif r.transfer_type == "WITHDRAWAL" %}To your bank
+        {% elif r.transfer_type == "REVERSAL" %}<span class="role">reversal</span>
+          {{ "to" if r.entry_side == "DEBIT" else "from" }} {{ r.counterparty_name }}
+          (undoes <a href="/transfers/{{ r.reverses_transfer_id }}">{{ r.reverses_transfer_id }}</a>)
+        {% else %}{{ "To" if r.entry_side == "DEBIT" else "From" }} {{ r.counterparty_name }}{% endif %}
+        {% if r.fee %}<span class="role">fee {{ r.fee | inr }}</span>{% endif %}
+        {% if r.note %}<span class="muted"> · {{ r.note }}</span>{% endif %}
+      </td>
+      <td class="num {{ 'debit' if r.entry_side == 'DEBIT' else 'credit' }}">{{ r.amount | inr }}</td>
+      <td class="num">{{ r.running_balance | inr }}</td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% elif not error %}
+  <p class="muted">No entries between these dates.</p>
+{% endif %}
+<p><a href="/dashboard">Back to your wallet</a></p>
+{% endblock %}

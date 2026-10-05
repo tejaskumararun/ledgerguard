@@ -102,6 +102,38 @@ def call_transfer(conn, request_key, from_account_id, to_account_id, amount, not
             cur.close()
 
 
+def call_procedure(conn, sql, params=()) -> list[dict]:
+    """CALL a procedure that returns at most one result set. fetchall() reads
+    it, then nextset() drains the CALL's final status, so the connection is
+    clean for the next statement. (Not the deprecated callproc/stored_results.)"""
+    cur = conn.cursor(dictionary=True)
+    try:
+        cur.execute(sql, params)
+        rows = cur.fetchall() if cur.with_rows else []
+        while cur.nextset():
+            pass
+        return rows
+    finally:
+        cur.close()
+
+
+def call_set_limit(conn, account_id, actor_id, limit_type, amount):
+    """CALL sp_set_limit. Returns (effective_from, pending). A DATETIME OUT
+    parameter comes back as text, so it is cast. A lowered limit gets the
+    call's own NOW(6), a raise NOW(6) + the delay, so 'later than now' means
+    the new limit is still pending (and stays right if the delay is 0)."""
+    cur = conn.cursor()
+    try:
+        cur.execute("CALL sp_set_limit(%s, %s, %s, %s, @effective_from)",
+                    (account_id, actor_id, limit_type, amount))
+        cur.execute("SELECT CAST(@effective_from AS DATETIME(6)), "
+                    "       CAST(@effective_from AS DATETIME(6)) > NOW(6)")
+        effective_from, pending = cur.fetchone()
+        return effective_from, bool(pending)
+    finally:
+        cur.close()
+
+
 # -- errors ----------------------------------------------------------------------
 
 # errno -> (message, HTTP status). A message of None means the procedure's own

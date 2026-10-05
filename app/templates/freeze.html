@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% block title %}Freeze my wallet{% endblock %}
+{% block content %}
+<h1>Freeze my wallet</h1>
+{% if status == "FROZEN" %}
+  <p>Your wallet is already frozen. To unfreeze it, contact support: two staff members
+    must agree before it is unfrozen.</p>
+{% else %}
+  <p>Lost your phone, or think someone else is using your wallet? Freezing stops all money
+    going in or out, straight away.</p>
+  <p><strong>You can't undo this yourself.</strong> To unfreeze it, contact support: two
+    staff members must agree before it is unfrozen.</p>
+  <form method="post" action="/freeze">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <button type="submit" class="danger">Freeze my wallet</button>
+  </form>
+{% endif %}
+<p><a href="/dashboard">Back to your wallet</a></p>
+{% endblock %}

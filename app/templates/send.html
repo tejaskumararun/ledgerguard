@@ -11,9 +11,20 @@
   {# One key per form: a double-click on Send pays once #}
   <input type="hidden" name="request_key" value="{{ request_key }}">
 
+  {% if payees %}
+  <label for="payee_no">Saved payee</label>
+  <select id="payee_no" name="payee_no">
+    <option value="">Choose one, or type a wallet number below</option>
+    {% for p in payees %}
+      <option value="{{ p.account_no }}" {% if p.account_no == payee_no %}selected{% endif %}>
+        {{ p.nickname }} ({{ p.full_name }}){% if p.is_new %}, new{% endif %}</option>
+    {% endfor %}
+  </select>
+  {% endif %}
+
   <label for="account_no">Wallet number</label>
   <input id="account_no" name="account_no" value="{{ account_no or '' }}" inputmode="numeric"
-         autocomplete="off" required autofocus>
+         autocomplete="off">
   {% if errors and errors.account_no %}<p class="field-error">{{ errors.account_no }}</p>{% endif %}
 
   <label for="amount">Amount (₹)</label>
