@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% block title %}Open a wallet{% endblock %}
+{% block content %}
+<h1>Open a wallet</h1>
+{% if error %}<p class="flash error">{{ error }}</p>{% endif %}
+<form method="post" action="/register" class="stack" novalidate>
+  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+
+  <label for="full_name">Full name</label>
+  <input id="full_name" name="full_name" value="{{ form.full_name or '' }}"
+         maxlength="100" autocomplete="name" required autofocus>
+  {% if errors.full_name %}<p class="field-error">{{ errors.full_name }}</p>{% endif %}
+
+  <label for="email">Email</label>
+  <input id="email" name="email" type="email" value="{{ form.email or '' }}"
+         maxlength="255" autocomplete="email" required>
+  {% if errors.email %}<p class="field-error">{{ errors.email }}</p>{% endif %}
+
+  <label for="phone">Phone (10 digits)</label>
+  <input id="phone" name="phone" value="{{ form.phone or '' }}" inputmode="numeric"
+         maxlength="10" autocomplete="tel-national" required>
+  {% if errors.phone %}<p class="field-error">{{ errors.phone }}</p>{% endif %}
+
+  <label for="password">Password (at least 8 characters)</label>
+  <input id="password" name="password" type="password" autocomplete="new-password" required>
+  {% if errors.password %}<p class="field-error">{{ errors.password }}</p>{% endif %}
+
+  <label for="password2">Type the password again</label>
+  <input id="password2" name="password2" type="password" autocomplete="new-password" required>
+  {% if errors.password2 %}<p class="field-error">{{ errors.password2 }}</p>{% endif %}
+
+  <button type="submit">Open my wallet</button>
+</form>
+<p class="muted">Already have a wallet? <a href="/login">Log in</a></p>
+{% endblock %}

@@ -1,0 +1,66 @@
+{% extends "base.html" %}
+{% block title %}Dashboard{% endblock %}
+{% block content %}
+{% if account.status == "FROZEN" %}
+  <p class="flash error banner">Your wallet is frozen. No money can go in or out until
+    support unfreezes it.</p>
+{% endif %}
+
+<section class="balance">
+  <p class="muted">Wallet {{ account.account_no }}</p>
+  <p class="amount">{{ account.balance | inr }}</p>
+</section>
+
+<nav class="actions">
+  <a href="/deposit">Add money</a>
+  <a href="/withdraw">Withdraw</a>
+  <a href="/send">Send</a>
+  <a href="/payees">Payees</a>
+  <a href="/limits">Limits</a>
+  <a href="/statement">Statement</a>
+</nav>
+
+<h2>Spending limits</h2>
+<table>
+  {% for limit_type, label in [("PER_TRANSFER", "Per transfer"), ("DAILY", "Daily (any 24 hours)")] %}
+    {% set limit = limits[limit_type] %}
+    <tr>
+      <th>{{ label }}</th>
+      <td class="num">{{ limit.effective_amount | inr }}</td>
+      <td class="muted">
+        {% if limit.pending_amount is not none %}
+          Raising to {{ limit.pending_amount | inr }} from {{ limit.pending_from | when }}
+        {% elif limit.is_default %}
+          default
+        {% else %}
+          set by you
+        {% endif %}
+      </td>
+    </tr>
+  {% endfor %}
+</table>
+
+<h2>Recent activity</h2>
+{% if entries %}
+<table>
+  <thead><tr><th>When</th><th>What</th><th class="num">Amount</th></tr></thead>
+  <tbody>
+  {% for e in entries %}
+    <tr class="entry">
+      <td>{{ e.created_at | when }}</td>
+      <td>
+        {% if e.transfer_type == "DEPOSIT" %}Added from your bank
+        {% elif e.transfer_type == "WITHDRAWAL" %}To your bank{% if e.fee %} (fee {{ e.fee | inr }}){% endif %}
+        {% elif e.transfer_type == "REVERSAL" %}Reversal {{ "to" if e.amount < 0 else "from" }} {{ e.counterparty }}
+        {% else %}{{ "To" if e.amount < 0 else "From" }} {{ e.counterparty }}{% endif %}
+        {% if e.note %}<span class="muted"> · {{ e.note }}</span>{% endif %}
+      </td>
+      <td class="num {{ 'debit' if e.amount < 0 else 'credit' }}">{{ e.amount | inr }}</td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% else %}
+  <p class="muted">No activity yet. Add money to get started.</p>
+{% endif %}
+{% endblock %}

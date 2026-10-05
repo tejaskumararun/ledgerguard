@@ -1,16 +1,16 @@
-# Versions current on PyPI on 26 September 2026. Pin exact versions after installing.
-fastapi>=0.141
-uvicorn[standard]>=0.54
-jinja2>=3.1.6
-python-multipart>=0.0.32
-itsdangerous>=2.2
-mysql-connector-python>=26.7
-pwdlib[argon2]>=0.3.1
-python-dotenv>=1.2
+# Pinned 30 September 2026 (latest on PyPI that day). Check again before upgrading.
+fastapi==0.142.2
+uvicorn[standard]==0.54.0
+jinja2==3.1.6
+python-multipart==0.0.32
+itsdangerous==2.2.0
+mysql-connector-python==26.7.0
+pwdlib[argon2]==0.3.1
+python-dotenv==1.2.3
 
 # tests
-pytest>=9.1
-httpx>=0.28
+pytest==9.1.1
+httpx2==2.13.1                  # Starlette's TestClient; replaces httpx (deprecated there)
 
-# charts for the race demonstration and report
+# charts for the race demonstration and report (pin when installed, milestone 4)
 matplotlib>=3.10

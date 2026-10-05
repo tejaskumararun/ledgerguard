@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block title %}{{ title }}{% endblock %}
+{% block content %}
+<h1>{{ title }}</h1>
+{% if message %}
+  <p>{{ message }}</p>
+{% elif title == "Not allowed" %}
+  <p>Your login can't open this page.</p>
+{% elif title == "Page not found" %}
+  <p>There is nothing at this address.</p>
+{% else %}
+  <p>Please try again. If it keeps happening, tell support.</p>
+{% endif %}
+<p><a href="/">Back to the start</a></p>
+{% endblock %}

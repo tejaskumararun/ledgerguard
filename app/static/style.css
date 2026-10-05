@@ -1,0 +1,87 @@
+/* LedgerGuard: one small local stylesheet, no external fonts or CDNs */
+:root {
+  --bg: #f6f7f9;
+  --surface: #ffffff;
+  --text: #1c2430;
+  --muted: #5d6b7c;
+  --border: #d8dee6;
+  --accent: #1f5fbf;
+  --debit: #b42318;
+  --credit: #137333;
+  --error-bg: #fdecea;
+  --success-bg: #e7f4ea;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+
+a { color: var(--accent); }
+
+.topbar {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 12px 16px;
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+}
+.brand { font-weight: 700; text-decoration: none; color: var(--text); margin-right: auto; }
+.who { color: var(--muted); }
+.role {
+  font-size: 12px;
+  padding: 1px 6px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  margin-left: 4px;
+}
+
+main { max-width: 720px; margin: 24px auto; padding: 0 16px; }
+h1 { font-size: 24px; margin: 0 0 16px; }
+.muted { color: var(--muted); }
+
+.flash { padding: 8px 12px; border-radius: 6px; margin: 0 0 16px; }
+.flash.error { background: var(--error-bg); color: var(--debit); }
+.flash.success { background: var(--success-bg); color: var(--credit); }
+
+form.stack { display: flex; flex-direction: column; gap: 6px; max-width: 360px; }
+form.stack button { margin-top: 12px; }
+form.stack label { margin-top: 8px; }
+.field-error { color: var(--debit); font-size: 14px; margin: 0; }
+form.inline { display: inline; margin: 0; }
+
+input, select, textarea {
+  font: inherit;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface);
+}
+
+button {
+  font: inherit;
+  padding: 8px 16px;
+  border: 0;
+  border-radius: 6px;
+  background: var(--accent);
+  color: #fff;
+  cursor: pointer;
+}
+button.link { background: none; color: var(--accent); padding: 0; text-decoration: underline; }
+
+h2 { font-size: 18px; margin: 28px 0 8px; }
+.balance .amount { font-size: 32px; font-weight: 700; margin: 0; font-variant-numeric: tabular-nums; }
+.balance p { margin: 0; }
+.actions { display: flex; flex-wrap: wrap; gap: 8px 16px; margin: 16px 0; }
+.banner { font-weight: 600; }
+
+table { width: 100%; border-collapse: collapse; background: var(--surface); }
+th, td { padding: 8px; border-bottom: 1px solid var(--border); text-align: left; }
+td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+.debit { color: var(--debit); }
+.credit { color: var(--credit); }
