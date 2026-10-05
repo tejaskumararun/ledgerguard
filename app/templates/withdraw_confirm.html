@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block title %}Confirm withdrawal{% endblock %}
+{% block content %}
+<h1>Confirm withdrawal</h1>
+<table class="receipt">
+  <tr><th>To your bank</th><td class="num">{{ amount | inr }}</td></tr>
+  <tr><th>Fee</th><td class="num">{{ fee_amount | inr }}</td></tr>
+  <tr><th>Total from your wallet</th><td class="num"><strong>{{ total | inr }}</strong></td></tr>
+</table>
+<form method="post" action="/withdraw/confirm" class="stack">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+  {# The key from the first form: a double-click on Confirm still pays once #}
+  <input type="hidden" name="request_key" value="{{ request_key }}">
+  <input type="hidden" name="amount" value="{{ amount }}">
+  <button type="submit">Confirm withdrawal</button>
+</form>
+<p><a href="/withdraw">Change the amount</a></p>
+{% endblock %}

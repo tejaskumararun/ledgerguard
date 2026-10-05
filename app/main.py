@@ -6,6 +6,7 @@ from pathlib import Path
 
 import mysql.connector
 from fastapi import FastAPI, Request
+from fastapi.exceptions import RequestValidationError
 from fastapi.responses import RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from starlette.exceptions import HTTPException as StarletteHTTPException
@@ -30,6 +31,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     @asynccontextmanager
     async def lifespan(app: FastAPI):
         app.state.pool = db.create_pool(settings)   # opened at startup, not at import
+        app.state.house = db.house_accounts(app.state.pool)
         yield
 
     app = FastAPI(title="LedgerGuard", lifespan=lifespan,
@@ -58,6 +60,12 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         return render(request, "error.html",
                       {"title": ERROR_TITLES.get(exc.status_code, "Error"), "message": message},
                       status_code=exc.status_code)
+
+    @app.exception_handler(RequestValidationError)
+    def bad_url(request: Request, exc: RequestValidationError):
+        # Form fields all have defaults, so this is a malformed URL such as /transfers/abc
+        return render(request, "error.html", {"title": ERROR_TITLES[404], "message": None},
+                      status_code=404)
 
     @app.exception_handler(mysql.connector.Error)
     def database_error(request: Request, exc: mysql.connector.Error):

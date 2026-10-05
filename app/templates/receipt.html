@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% block title %}Receipt {{ t.transfer_id }}{% endblock %}
+{% block content %}
+{% set labels = {"DEPOSIT": "Money added", "WITHDRAWAL": "Withdrawal to bank",
+                 "PAYMENT": "Payment", "REVERSAL": "Reversal"} %}
+<h1>{{ labels[t.transfer_type] }}</h1>
+<p class="amount-line {{ 'debit' if sent else 'credit' }}">
+  {{ (-(t.amount + t.fee) if sent else t.amount) | inr }}
+</p>
+
+<table class="receipt">
+  <tr><th>Reference</th><td>{{ t.transfer_id }}</td></tr>
+  <tr><th>When</th><td>{{ t.created_at | when }}</td></tr>
+  <tr><th>From</th>
+      <td>{% if t.transfer_type == "DEPOSIT" %}Your bank
+          {% else %}{{ t.from_name }} · {{ t.from_account_no }}{% endif %}</td></tr>
+  <tr><th>To</th>
+      <td>{% if t.transfer_type == "WITHDRAWAL" %}Your bank
+          {% else %}{{ t.to_name }} · {{ t.to_account_no }}{% endif %}</td></tr>
+  <tr><th>Amount</th><td>{{ t.amount | inr }}</td></tr>
+  {% if t.fee %}
+    <tr><th>Fee</th><td>{{ t.fee | inr }}</td></tr>
+    <tr><th>Total taken from your wallet</th><td>{{ (t.amount + t.fee) | inr }}</td></tr>
+  {% endif %}
+  {% if t.note %}<tr><th>Note</th><td>{{ t.note }}</td></tr>{% endif %}
+</table>
+
+{% if t.reverses_transfer_id %}
+  <p>This reverses <a href="/transfers/{{ t.reverses_transfer_id }}">payment {{ t.reverses_transfer_id }}</a>.</p>
+{% endif %}
+{% if reversed_by %}
+  <p>This payment was reversed by <a href="/transfers/{{ reversed_by }}">transfer {{ reversed_by }}</a>.</p>
+{% endif %}
+<p><a href="/dashboard">Back to your wallet</a></p>
+{% endblock %}

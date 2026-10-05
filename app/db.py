@@ -63,6 +63,45 @@ def fetch_all(conn, sql, params=()):
     return rows
 
 
+def house_accounts(pool) -> dict[str, int]:
+    """{'SYSTEM': id, 'FEES': id}, looked up once at startup by type rather
+    than hard-coded (docs/SPEC.md 3.2). Deposits come from SYSTEM."""
+    conn = pool.get_connection()
+    try:
+        rows = fetch_all(conn, "SELECT account_type, account_id FROM accounts "
+                               "WHERE account_type IN ('SYSTEM', 'FEES')")
+    finally:
+        conn.close()
+    return {row["account_type"]: row["account_id"] for row in rows}
+
+
+# -- procedure calls ---------------------------------------------------------------
+
+RETRY_ONCE = (1213, 1205)           # deadlock, lock-wait timeout
+
+
+def call_transfer(conn, request_key, from_account_id, to_account_id, amount, note=None):
+    """CALL sp_transfer and read its OUT parameters. Returns (transfer_id,
+    'CREATED' or 'REPLAYED'). The procedure runs its own transaction, so the
+    connection must be in autocommit with no transaction open (rule 9).
+    A deadlock or lock-wait timeout is retried once. That is safe only because
+    of the request key: if the first try did commit, the retry is REPLAYED."""
+    for attempt in (1, 2):
+        cur = conn.cursor()
+        try:
+            cur.execute("CALL sp_transfer(%s, %s, %s, %s, %s, @transfer_id, @result)",
+                        (request_key, from_account_id, to_account_id, amount, note))
+            cur.execute("SELECT @transfer_id, @result")
+            transfer_id, result = cur.fetchone()
+            return int(transfer_id), result
+        except mysql.connector.Error as err:
+            if err.errno not in RETRY_ONCE or attempt == 2:
+                raise
+            log.warning("sp_transfer hit %s, retrying once", err.errno)
+        finally:
+            cur.close()
+
+
 # -- errors ----------------------------------------------------------------------
 
 # errno -> (message, HTTP status). A message of None means the procedure's own

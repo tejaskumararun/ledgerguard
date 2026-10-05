@@ -79,6 +79,8 @@ h2 { font-size: 18px; margin: 28px 0 8px; }
 .balance p { margin: 0; }
 .actions { display: flex; flex-wrap: wrap; gap: 8px 16px; margin: 16px 0; }
 .banner { font-weight: 600; }
+.amount-line { font-size: 28px; font-weight: 700; margin: 0 0 16px; font-variant-numeric: tabular-nums; }
+table.receipt th { width: 40%; font-weight: 500; color: var(--muted); }
 
 table { width: 100%; border-collapse: collapse; background: var(--surface); }
 th, td { padding: 8px; border-bottom: 1px solid var(--border); text-align: left; }

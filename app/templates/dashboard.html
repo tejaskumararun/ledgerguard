@@ -47,7 +47,7 @@
   <tbody>
   {% for e in entries %}
     <tr class="entry">
-      <td>{{ e.created_at | when }}</td>
+      <td><a href="/transfers/{{ e.transfer_id }}">{{ e.created_at | when }}</a></td>
       <td>
         {% if e.transfer_type == "DEPOSIT" %}Added from your bank
         {% elif e.transfer_type == "WITHDRAWAL" %}To your bank{% if e.fee %} (fee {{ e.fee | inr }}){% endif %}
