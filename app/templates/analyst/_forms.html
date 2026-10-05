@@ -1,0 +1,23 @@
+{# Forms shared by the wallet, alert and transfer pages. Macros don't see the
+   page's variables, so the CSRF token is passed in. `back` names the page to
+   return to; the server only accepts our own staff pages (safe_back). #}
+
+{% macro request_form(csrf_token, change_type, target_id, back, button) %}
+<form method="post" action="/requests" class="stack" novalidate>
+  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+  <input type="hidden" name="change_type" value="{{ change_type }}">
+  <input type="hidden" name="target_id" value="{{ target_id }}">
+  <input type="hidden" name="back" value="{{ back }}">
+  <label for="reason-{{ change_type }}">Reason (a second person will read it)</label>
+  <input id="reason-{{ change_type }}" name="reason" maxlength="255" autocomplete="off" required>
+  <button type="submit">{{ button }}</button>
+</form>
+{% endmacro %}
+
+{% macro freeze_form(csrf_token, account_id, back) %}
+<form method="post" action="/analyst/accounts/{{ account_id }}/freeze" class="inline">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+  <input type="hidden" name="back" value="{{ back }}">
+  <button type="submit" class="danger">Freeze wallet now</button>
+</form>
+{% endmacro %}

@@ -13,14 +13,16 @@ templates.env.filters["inr"] = inr
 templates.env.filters["when"] = when
 
 
-def flash(request: Request, message: str, kind: str = "success") -> None:
-    """A one-line message shown on the next page rendered (after a redirect)."""
-    request.session.setdefault("flashes", []).append([kind, message])
+def flash(request: Request, message: str, kind: str = "success", href: str | None = None) -> None:
+    """A one-line message shown on the next page rendered (after a redirect),
+    optionally with a link (an approved reversal links to its new transfer)."""
+    request.session.setdefault("flashes", []).append([kind, message, href])
 
 
 def render(request: Request, name: str, context: dict | None = None, status_code: int = 200):
     ctx = {
         "user": getattr(request.state, "user", None),
+        "pending_approvals": getattr(request.state, "pending_approvals", None),   # staff only
         "csrf_token": get_csrf_token(request),
         "flashes": request.session.pop("flashes", []),
     }

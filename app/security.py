@@ -1,4 +1,5 @@
 """Password hashing, the logged-in user, role guards and the CSRF token."""
+import re
 import secrets
 
 from fastapi import Depends, Form, HTTPException, Request
@@ -60,13 +61,18 @@ def require_customer(user: dict = Depends(current_user)) -> dict:
     return user
 
 
-def require_staff(user: dict = Depends(current_user)) -> dict:
+def require_staff(request: Request, user: dict = Depends(current_user),
+                  conn=Depends(get_conn)) -> dict:
     if user["role"] not in ("ANALYST", "ADMIN"):
         raise HTTPException(status_code=403)
+    # The top bar shows how many requests wait for a second person. Only staff
+    # pages run this count (on the (status, requested_at) index).
+    request.state.pending_approvals = fetch_one(
+        conn, "SELECT COUNT(*) AS n FROM approval_requests WHERE status = 'PENDING'")["n"]
     return user
 
 
-def require_admin(user: dict = Depends(current_user)) -> dict:
+def require_admin(user: dict = Depends(require_staff)) -> dict:
     if user["role"] != "ADMIN":
         raise HTTPException(status_code=403)
     return user
@@ -82,6 +88,16 @@ def start_session(request: Request, user_id: int, role: str) -> None:
 def home_for(role: str) -> str:
     """Where each role lands after logging in (docs/SPEC.md section 4.2)."""
     return {"CUSTOMER": "/dashboard", "ANALYST": "/analyst/alerts", "ADMIN": "/approvals"}[role]
+
+
+BACK_RE = re.compile(r"/analyst/(alerts|accounts|transfers)/[0-9]+")
+
+
+def safe_back(back: str, default: str) -> str:
+    """Where to return after a staff form. Only our own staff pages are
+    allowed: redirecting to any URL a form names would be an open redirect,
+    letting a phishing link bounce a staff member off our site to another."""
+    return back if BACK_RE.fullmatch(back or "") else default
 
 
 # -- CSRF ------------------------------------------------------------------------

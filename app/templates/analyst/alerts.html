@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+{% block title %}Alerts{% endblock %}
+{% block main_class %}wide{% endblock %}
+{% block content %}
+{% set status_labels = {"OPEN": "Open", "CONFIRMED_FRAUD": "Confirmed fraud", "FALSE_ALARM": "False alarm"} %}
+<h1>Fraud alerts</h1>
+
+<form method="get" action="/analyst/alerts" class="filters">
+  <label for="status">Status</label>
+  <select id="status" name="status">
+    <option value="">Any</option>
+    {% for s in statuses %}
+      <option value="{{ s }}" {% if s == status %}selected{% endif %}>{{ status_labels[s] }}</option>
+    {% endfor %}
+  </select>
+  <label for="rule">Rule</label>
+  <select id="rule" name="rule">
+    <option value="">Any</option>
+    {% for r in rules %}
+      <option value="{{ r.rule_code }}" {% if r.rule_code == rule %}selected{% endif %}>{{ r.rule_name }}</option>
+    {% endfor %}
+  </select>
+  <button type="submit">Filter</button>
+</form>
+
+{% if alerts %}
+<table>
+  <thead>
+    <tr><th>Alert</th><th>Severity</th><th>Rule</th><th>Sender</th><th>Reason</th>
+        <th class="num">Amount</th><th>Raised</th><th>Status</th></tr>
+  </thead>
+  <tbody>
+  {% for a in alerts %}
+    <tr class="alert-row">
+      <td><a href="/analyst/alerts/{{ a.alert_id }}">#{{ a.alert_id }}</a></td>
+      <td class="sev-{{ a.severity }}">{{ a.severity }}</td>
+      <td>{{ a.rule_name }}</td>
+      <td>{{ a.from_name }}<br><span class="muted">{{ a.from_account_no }}</span></td>
+      <td>{{ a.details | replace("Rs ", "₹") }}</td>
+      <td class="num">{{ a.amount | inr }}</td>
+      <td>{{ a.created_at | when }}</td>
+      <td>{{ status_labels[a.status] }}</td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% else %}
+  <p class="muted">No alerts match.</p>
+{% endif %}
+{% endblock %}

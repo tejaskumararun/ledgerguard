@@ -14,7 +14,7 @@ from starlette.middleware.sessions import SessionMiddleware
 
 from app import db
 from app.config import Settings, load_settings
-from app.routers import auth, customer
+from app.routers import admin, analyst, approvals, auth, customer
 from app.security import LoginRequired, home_for
 from app.templating import render, templates
 
@@ -43,6 +43,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.mount("/static", StaticFiles(directory=Path(__file__).parent / "static"), name="static")
     app.include_router(auth.router)
     app.include_router(customer.router)
+    app.include_router(analyst.router)
+    app.include_router(approvals.router)
+    app.include_router(admin.router)
 
     @app.get("/")
     def index(request: Request):

@@ -63,6 +63,33 @@ def fetch_all(conn, sql, params=()):
     return rows
 
 
+def effective_limits(conn, account_id) -> dict:
+    """{'PER_TRANSFER': row, 'DAILY': row}. The view decides which limit is in
+    force (a due raise, the wallet's own, or the default) the same way
+    sp_transfer does, so a page always shows the limit the procedure enforces."""
+    return {row["limit_type"]: row for row in fetch_all(
+        conn,
+        "SELECT limit_type, effective_amount, pending_amount, pending_from, is_default "
+        "FROM v_effective_limits WHERE account_id = %s",
+        (account_id,))}
+
+
+def recent_entries(conn, account_id, limit=10) -> list[dict]:
+    """A wallet's newest ledger lines, used by the customer dashboard and the
+    staff alert page. Ledger lines carry the signed amount from this wallet's
+    side (a withdrawal's includes its fee), and the (account_id, transfer_id)
+    unique key lets MySQL read the newest rows straight from the index."""
+    return fetch_all(
+        conn,
+        "SELECT d.transfer_id, d.created_at, d.transfer_type, d.note, d.fee, le.amount, "
+        "       IF(le.amount < 0, d.to_name, d.from_name) AS counterparty "
+        "FROM ledger_entries le "
+        "JOIN v_transfer_details d ON d.transfer_id = le.transfer_id "
+        "WHERE le.account_id = %s "
+        "ORDER BY le.transfer_id DESC LIMIT %s",
+        (account_id, limit))
+
+
 def house_accounts(pool) -> dict[str, int]:
     """{'SYSTEM': id, 'FEES': id}, looked up once at startup by type rather
     than hard-coded (docs/SPEC.md 3.2). Deposits come from SYSTEM."""
@@ -130,6 +157,35 @@ def call_set_limit(conn, account_id, actor_id, limit_type, amount):
                     "       CAST(@effective_from AS DATETIME(6)) > NOW(6)")
         effective_from, pending = cur.fetchone()
         return effective_from, bool(pending)
+    finally:
+        cur.close()
+
+
+def call_request_change(conn, actor_id, change_type, target_id, field_name, new_value, reason) -> int:
+    """CALL sp_request_change (the maker step). Returns the new approval_id.
+    actor_id is always the logged-in user, never a form field (rule 3)."""
+    cur = conn.cursor()
+    try:
+        cur.execute("CALL sp_request_change(%s, %s, %s, %s, %s, %s, @approval_id)",
+                    (actor_id, change_type, target_id, field_name, new_value, reason))
+        cur.execute("SELECT @approval_id")
+        (approval_id,) = cur.fetchone()
+        return int(approval_id)
+    finally:
+        cur.close()
+
+
+def call_decide_change(conn, approval_id, checker_id, decision, note):
+    """CALL sp_decide_change (the checker step). Returns the reversal's
+    transfer_id for an approved reversal, else None. checker_id is always the
+    logged-in user: the procedure refuses the maker (5044)."""
+    cur = conn.cursor()
+    try:
+        cur.execute("CALL sp_decide_change(%s, %s, %s, %s, @result_id)",
+                    (approval_id, checker_id, decision, note))
+        cur.execute("SELECT @result_id")
+        (result_id,) = cur.fetchone()
+        return int(result_id) if result_id is not None else None
     finally:
         cur.close()
 

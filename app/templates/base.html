@@ -17,9 +17,22 @@
       </form>
     {% endif %}
   </header>
-  <main>
-    {% for kind, text in flashes %}
-      <p class="flash {{ kind }}">{{ text }}</p>
+  {% if user and user.role in ("ANALYST", "ADMIN") %}
+    <nav class="staffnav">
+      <a href="/analyst/alerts">Alerts</a>
+      <a href="/approvals">Approvals{% if pending_approvals %} <span class="count">{{ pending_approvals }}</span>{% endif %}</a>
+      <a href="/analyst/rules">Rules</a>
+      <a href="/analyst/ledger-check">Ledger check</a>
+      {% if user.role == "ADMIN" %}
+        <a href="/admin/users">Users</a>
+        <a href="/admin/policies">Policies</a>
+        <a href="/admin/audit">Audit log</a>
+      {% endif %}
+    </nav>
+  {% endif %}
+  <main class="{% block main_class %}{% endblock %}">
+    {% for kind, text, href in flashes %}
+      <p class="flash {{ kind }}">{{ text }}{% if href %} <a href="{{ href }}">View it</a>{% endif %}</p>
     {% endfor %}
     {% block content %}{% endblock %}
   </main>

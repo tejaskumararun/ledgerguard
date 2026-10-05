@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+{% block title %}Approvals{% endblock %}
+{% block main_class %}wide{% endblock %}
+{% block content %}
+<h1>Approvals</h1>
+<p class="muted">Each change needs a second person. You can't decide your own requests, and only
+  an admin can approve a policy or role change.</p>
+{% if error %}<p class="flash error">{{ error }}</p>{% endif %}
+
+{% for r in requests %}
+  <section class="request" id="request-{{ r.approval_id }}">
+    <h2>#{{ r.approval_id }} {{ labels[r.change_type] }}</h2>
+    <p>
+      {% if r.change_type == "UNFREEZE_WALLET" %}
+        <a href="/analyst/accounts/{{ r.target_id }}">{{ r.wallet_owner }} · {{ r.wallet_no }}</a>
+        (now {{ r.wallet_status | lower }})
+      {% elif r.change_type == "REVERSE_TRANSFER" %}
+        <a href="/analyst/transfers/{{ r.target_id }}">Transfer {{ r.target_id }}</a>:
+        {{ r.t_amount | inr }} from {{ r.t_from }} to {{ r.t_to }} on {{ r.t_created | when }}
+        {% if r.t_note %}({{ r.t_note }}){% endif %}. Sends {{ r.t_amount | inr }} back to {{ r.t_from }}.
+      {% elif r.change_type == "UPDATE_RULE" %}
+        {{ r.rule_name }}: {{ r.field_name }} {{ r.current_value }} &rarr; <strong>{{ r.new_value }}</strong>
+      {% elif r.change_type == "UPDATE_POLICY" %}
+        {{ r.policy_code }}: {{ r.policy_value }} &rarr; <strong>{{ r.new_value }}</strong>
+        <span class="muted">{{ r.policy_unit | lower }}</span>
+      {% elif r.change_type == "CHANGE_ROLE" %}
+        {{ r.target_user }}: {{ r.target_role | lower }} &rarr; <strong>{{ r.new_value | lower }}</strong>
+      {% endif %}
+    </p>
+    <p class="muted">Reason: {{ r.reason }}<br>
+      Requested by {{ r.requested_by_name }} on {{ r.requested_at | when }}</p>
+
+    {% if r.can_reject %}
+      <form method="post" action="/approvals/{{ r.approval_id }}" class="decide">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <input name="note" maxlength="255" placeholder="Note (optional)" aria-label="Note" autocomplete="off">
+        {% if r.can_approve %}
+          <button type="submit" name="decision" value="APPROVE">Approve</button>
+        {% endif %}
+        <button type="submit" name="decision" value="REJECT" class="secondary">Reject</button>
+      </form>
+      {% if not r.can_approve %}<p class="muted">Only an admin can approve this.</p>{% endif %}
+    {% else %}
+      <p class="muted">Your request: waiting for someone else to decide.</p>
+    {% endif %}
+  </section>
+{% else %}
+  <p class="muted">Nothing is waiting for approval.</p>
+{% endfor %}
+{% endblock %}

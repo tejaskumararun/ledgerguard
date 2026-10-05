@@ -11,8 +11,8 @@ import mysql.connector
 from fastapi import APIRouter, Depends, Form, HTTPException, Query, Request
 from fastapi.responses import RedirectResponse, Response
 
-from app.db import (call_procedure, call_set_limit, call_transfer, fetch_all, fetch_one,
-                    get_conn, user_message)
+from app.db import (call_procedure, call_set_limit, call_transfer, effective_limits, fetch_all,
+                    fetch_one, get_conn, recent_entries, user_message)
 from app.formatting import inr, parse_amount, when, withdrawal_fee
 from app.security import require_customer, verify_csrf
 from app.templating import flash, render
@@ -46,38 +46,15 @@ def run_transfer(request, conn, template, context, request_key,
     return RedirectResponse(f"/transfers/{transfer_id}", status_code=303)
 
 
-def effective_limits(conn, account_id) -> dict:
-    """{'PER_TRANSFER': row, 'DAILY': row}. The view decides which limit is in
-    force (a due raise, the wallet's own, or the default) the same way
-    sp_transfer does, so a page always shows the limit the procedure enforces."""
-    return {row["limit_type"]: row for row in fetch_all(
-        conn,
-        "SELECT limit_type, effective_amount, pending_amount, pending_from, is_default "
-        "FROM v_effective_limits WHERE account_id = %s",
-        (account_id,))}
-
-
 @router.get("/dashboard")
 def dashboard(request: Request, user: dict = Depends(require_customer), conn=Depends(get_conn)):
     account_id = user["account_id"]
     account = fetch_one(conn,
                         "SELECT account_no, status, balance FROM accounts WHERE account_id = %s",
                         (account_id,))
-    limits = effective_limits(conn, account_id)
-    # Ledger lines carry the signed amount from this wallet's side (a
-    # withdrawal's includes its fee). The (account_id, transfer_id) unique key
-    # lets MySQL read the newest 10 straight from the index, without a sort.
-    entries = fetch_all(
-        conn,
-        "SELECT d.transfer_id, d.created_at, d.transfer_type, d.note, d.fee, le.amount, "
-        "       IF(le.amount < 0, d.to_name, d.from_name) AS counterparty "
-        "FROM ledger_entries le "
-        "JOIN v_transfer_details d ON d.transfer_id = le.transfer_id "
-        "WHERE le.account_id = %s "
-        "ORDER BY le.transfer_id DESC LIMIT 10",
-        (account_id,))
     return render(request, "dashboard.html",
-                  {"account": account, "limits": limits, "entries": entries})
+                  {"account": account, "limits": effective_limits(conn, account_id),
+                   "entries": recent_entries(conn, account_id)})
 
 
 # -- deposit -----------------------------------------------------------------------
