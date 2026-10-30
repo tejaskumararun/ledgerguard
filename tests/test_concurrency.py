@@ -5,12 +5,14 @@ directions at the same time, on purpose), deposits and withdrawals, which also
 lock the shared FEES account, to show that locking every account in ascending
 id order prevents deadlocks. The last test races alert reviews, reversals and
 unfreezes against transfers on the same wallets: every procedure takes its
-locks in one order (approval request, then wallets, then alerts).
+locks in one order (approval request, then wallets, then alerts). The last two
+race the release of payments held for review.
 
 Run:  pytest tests/test_concurrency.py -v
 """
 import random
 import threading
+from datetime import datetime, timedelta
 from decimal import Decimal
 
 import mysql.connector
@@ -75,7 +77,8 @@ def test_parallel_transfers_keep_the_books_exact(bank):
     assert sum(counts.values()) == THREADS * TRANSFERS_PER_THREAD
     assert set(bank.verify().values()) == {"PASS"}          # every line, balance and total adds up
     assert all(bank.balance(w) >= 0 for w in wallets)
-    assert bank.balance(bank.fees_account) == bank.scalar("SELECT SUM(fee) FROM transfers")
+    assert bank.balance(bank.fees_account) == bank.scalar(
+        "SELECT SUM(fee) FROM v_transfer_details WHERE status = 'COMPLETED'")
     assert bank.scalar("SELECT COUNT(*) FROM transfers") == WALLETS + counts["created"]
 
 
@@ -118,8 +121,14 @@ def test_reviews_and_reversals_race_transfers_without_deadlocks(bank):
                  "WHERE rule_code IN ('AMOUNT_SPIKE', 'NEW_PAYEE_LARGE', 'BALANCE_DRAIN')")
     bank.execute("UPDATE fraud_rules SET factor = 0.05 WHERE rule_code = 'BALANCE_DRAIN'")
     bank.execute("UPDATE fraud_rules SET factor = 1.2, count_threshold = 1 WHERE rule_code = 'AMOUNT_SPIKE'")
+    # only the balance drain holds payments here: most complete (so there is
+    # something to reverse), and the bigger ones wait for a release
+    bank.execute("UPDATE fraud_rules SET severity = 'MEDIUM' "
+                 "WHERE rule_code IN ('NEW_PAYEE_LARGE', 'REPEATED_ALERTS')")
 
-    expected = {5004, 5005, 5006, 5021, 5046, 5049}   # frozen, short of money, already decided
+    # frozen, short of money, already decided, reversing a payment still on hold,
+    # releasing a held payment while a wallet is frozen
+    expected = {5004, 5005, 5006, 5021, 5024, 5045, 5046, 5049}
     payments, counts, unexpected = [], {"ok": 0, "refused": 0, "deadlock": 0}, []
     guard = threading.Lock()
 
@@ -143,8 +152,12 @@ def test_reviews_and_reversals_race_transfers_without_deadlocks(bank):
                         continue
                     teller.decide(teller.request(maker, "REVERSE_TRANSFER", t), checker)
                 else:
-                    alert = teller.scalar("SELECT alert_id FROM fraud_alerts WHERE status = 'OPEN' "
-                                          "ORDER BY RAND() LIMIT 1")
+                    # half the time, an alert on a payment on hold, so some get released
+                    on_hold = rng.random() < 0.5
+                    alert = teller.scalar("SELECT a.alert_id FROM fraud_alerts a "
+                                          "JOIN v_transfer_details d ON d.transfer_id = a.transfer_id "
+                                          "WHERE a.status = 'OPEN' AND (%s = 0 OR d.status = 'HELD') "
+                                          "ORDER BY RAND() LIMIT 1", (int(on_hold),))
                     if alert is None:
                         continue
                     confirm = rng.random() < 0.3
@@ -177,6 +190,107 @@ def test_reviews_and_reversals_race_transfers_without_deadlocks(bank):
     assert counts["deadlock"] == 0
     assert bank.scalar("SELECT COUNT(*) FROM transfers WHERE reverses_transfer_id IS NOT NULL") > 0
     assert bank.scalar("SELECT COUNT(*) FROM fraud_alerts WHERE status <> 'OPEN'") > 0
+    # the HIGH thresholds above put many payments on hold; some were released mid-race
+    assert bank.scalar("SELECT COUNT(DISTINCT a.transfer_id) FROM fraud_alerts a "
+                       "JOIN ledger_entries le ON le.transfer_id = a.transfer_id "
+                       "WHERE a.severity = 'HIGH'") > 0
     assert set(bank.verify().values()) == {"PASS"}
     assert all(bank.balance(w) >= 0 for w in wallets)
-    assert bank.balance(bank.fees_account) == bank.scalar("SELECT SUM(fee) FROM transfers")
+    assert bank.balance(bank.fees_account) == bank.scalar(
+        "SELECT SUM(fee) FROM v_transfer_details WHERE status = 'COMPLETED'")
+
+
+def test_clearing_one_payments_alerts_at_once_releases_it_exactly_once(bank):
+    """Each held payment has three alerts, and three analysts dismiss them at
+    the same moment. They take turns on the wallet locks; only the last one
+    sees no open alert left, so the ledger lines are written exactly once."""
+    analysts = [bank.add_user(f"Analyst {i}", "ANALYST") for i in range(3)]
+    payments = []
+    for i in range(10):
+        ua, a = bank.customer(f"Sender {i}", deposit=12000)
+        _, c = bank.customer(f"Receiver {i}")
+        bank.add_payee(ua, c, "Payee", added_at=datetime.now() - timedelta(days=2))
+        payments.append(bank.transfer(a, c, 11000))       # new payee, drain, repeated: held
+    assert {result for _, result in payments} == {"HELD"}
+    alerts = bank.rows("SELECT alert_id FROM fraud_alerts ORDER BY alert_id")
+    assert len(alerts) == 30
+
+    start = threading.Barrier(len(alerts))
+    errors, guard = [], threading.Lock()
+
+    def worker(alert_id, analyst):
+        conn = connect()
+        try:
+            teller = Bank(conn)
+            start.wait()
+            teller.call("sp_review_alert", (alert_id, analyst, "FALSE_ALARM", None))
+        except mysql.connector.Error as e:
+            with guard:
+                errors.append((e.errno, e.msg))
+        finally:
+            conn.close()
+
+    threads = [threading.Thread(target=worker, args=(row["alert_id"], analysts[n % 3]))
+               for n, row in enumerate(alerts)]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join()
+
+    assert errors == []
+    for transfer_id, _ in payments:
+        assert bank.scalar("SELECT COUNT(*) FROM ledger_entries WHERE transfer_id = %s",
+                           (transfer_id,)) == 2
+    assert set(bank.verify().values()) == {"PASS"}
+
+
+def test_a_release_racing_the_senders_payments_never_spends_held_money(bank):
+    """Aarav has Rs 10,000, of which Rs 9,025 is held (a Rs 9,000 withdrawal and
+    its fee). While an analyst releases it, eight of his payments of Rs 300 try
+    to spend the Rs 975 that is free. Whichever order they run in, exactly three
+    fit, and the release still finds its money there."""
+    analyst = bank.add_user("Vikram", "ANALYST")
+    _, a = bank.customer("Aarav", deposit=10000)
+    _, b = bank.customer("Priya")
+    bank.execute("UPDATE fraud_rules SET count_threshold = 100 WHERE rule_code = 'VELOCITY'")
+    assert bank.withdraw(a, 9000)[1] == "HELD"
+    alert_id = bank.alerts("BALANCE_DRAIN")[0]["alert_id"]
+
+    start = threading.Barrier(9)
+    outcomes, guard = [], threading.Lock()
+
+    def pay():
+        conn = connect()
+        teller = Bank(conn)
+        start.wait()
+        try:
+            result = teller.transfer(a, b, 300)[1]
+        except mysql.connector.Error as e:
+            result = e.errno
+        with guard:
+            outcomes.append(result)
+        conn.close()
+
+    def release():
+        conn = connect()
+        teller = Bank(conn)
+        start.wait()
+        try:
+            teller.call("sp_review_alert", (alert_id, analyst, "FALSE_ALARM", None))
+            result = "RELEASED"
+        except mysql.connector.Error as e:
+            result = e.errno
+        with guard:
+            outcomes.append(result)
+        conn.close()
+
+    threads = [threading.Thread(target=pay) for _ in range(8)] + [threading.Thread(target=release)]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join()
+
+    assert sorted(outcomes, key=str) == sorted(["CREATED"] * 3 + [5006] * 5 + ["RELEASED"], key=str)
+    assert bank.balance(a) == Decimal("75.00")
+    assert bank.balance(b) == Decimal("900.00")
+    assert set(bank.verify().values()) == {"PASS"}

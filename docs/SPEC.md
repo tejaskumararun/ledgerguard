@@ -2,7 +2,7 @@
 
 LedgerGuard is a web-based digital wallet with a double-entry ledger, ACID transfers, real-time fraud rules, spending limits, maker-checker approvals and an append-only audit log. It is a DBMS course project that will later feed a machine-learning fraud project (placement plan P2).
 
-**Status (5 October 2026):** the database layer in `db/` passes 87 automated tests in `tests/` on MySQL 8.0.46, and 69 on MariaDB 10.11 (all but the MySQL-only privilege tests). The web application (sections 4.1 to 4.6) is built and passes 290 web tests in `tests/web/` on MySQL 8.0, including the demonstration of section 7 as one end-to-end test. The race demonstration (section 5) is in progress. The full proposal (ER model, mapping, normalization) is in `docs/PROPOSAL.md`.
+**Status (30 October 2026):** everything below is built and tested on MySQL 8.0.46: the database layer in `db/` (109 tests in `tests/`), the web application (sections 4.1 to 4.6, 302 web tests in `tests/web/`, including the demonstration of section 7 as one end-to-end test) and the race demonstration (section 5, 17 tests). Milestone 5 added payments held for review (section 3.8). Before milestone 5, 69 of the then 87 database tests also passed on MariaDB 10.11 (all but the MySQL-only privilege tests); it has not been re-run since. The full proposal (ER model, mapping, normalization) is in `docs/PROPOSAL.md`.
 
 ---
 
@@ -43,7 +43,7 @@ ledgerguard/
     templates/         base.html plus one template per page
     static/style.css
   db/                  DONE: schema.sql, seed.sql, app_user.sql, extended/money_trail.sql
-  scripts/race_test.py IN PROGRESS: the race demonstration (section 5)
+  scripts/race_test.py DONE: the race demonstration (section 5)
   tests/               DONE: database tests and tests/web/ (section 6)
   docs/                SPEC.md (this file), PROPOSAL.md, diagrams
 ```
@@ -57,22 +57,22 @@ ledgerguard/
 | Kind | Objects |
 | --- | --- |
 | Tables (11) | `users`, `accounts`, `wallet_limits`, `payees`, `transfers`, `ledger_entries`, `fraud_rules`, `fraud_alerts`, `policies`, `approval_requests`, `audit_log` |
-| Views (2) | `v_transfer_details`: each transfer with its derived `transfer_type` (DEPOSIT, PAYMENT, WITHDRAWAL, REVERSAL), fee, `reverses_transfer_id`, both account numbers and both owners' names (the system account shows as "External bank"). `v_effective_limits`: each wallet's per-transfer and daily limit in force now (`effective_amount`), any pending raise (`pending_amount`, `pending_from`) and whether it is the default (`is_default`) |
+| Views (2) | `v_transfer_details`: each transfer with its derived `transfer_type` (DEPOSIT, PAYMENT, WITHDRAWAL, REVERSAL), its derived `status` (COMPLETED, HELD, REJECTED; section 3.8), fee, `reverses_transfer_id`, both account numbers and both owners' names (the system account shows as "External bank"). `v_effective_limits`: each wallet's per-transfer and daily limit in force now (`effective_amount`), any pending raise (`pending_amount`, `pending_from`) and whether it is the default (`is_default`) |
 | Procedures (9) | `sp_transfer`, `sp_evaluate_fraud_rules` (trigger-only), `sp_set_limit`, `sp_freeze_wallet`, `sp_request_change`, `sp_decide_change`, `sp_review_alert`, `sp_account_statement`, `sp_verify_ledger` |
 | Extended procedure | `sp_money_trail` in `db/extended/money_trail.sql` (written and tested, not loaded by default) |
 | Triggers (16) | 1 balance upkeep, 1 fraud detection, 6 append-only guards, 2 approval guards, 6 audit |
-| Reference data | the 4 fraud rules, the 8 policies, the SYSTEM account (`account_id` 1, `account_no` 1000000000) that stands in for the outside bank, and the FEES account (`account_id` 2, `account_no` 1000000001) that collects fees, inserted by `schema.sql` |
-| Demo data | `seed.sql`: 2 admins, 2 analysts, 5 customers, 25 transfers over 20 days, 4 open alerts (one per rule), a pending limit raise, and 2 requests waiting for a second person. Every demo password is `demo1234` |
+| Reference data | the 5 fraud rules, the 8 policies, the SYSTEM account (`account_id` 1, `account_no` 1000000000) that stands in for the outside bank, and the FEES account (`account_id` 2, `account_no` 1000000001) that collects fees, inserted by `schema.sql` |
+| Demo data | `seed.sql`: 2 admins, 2 analysts, 5 customers, 26 transfers over 20 days, 6 open alerts (one per rule, plus a second spike), 3 payments on hold, a pending limit raise, and 2 requests waiting for a second person. Every demo password is `demo1234` |
 
 Demo logins, all at example.com: admins `admin@` (Meera) and `admin2@` (Arjun); analysts `analyst@` (Vikram) and `analyst2@` (Sneha); customers `aarav@`, `priya@`, `rohan@`, `ananya@`, `kabir@`. Two of each staff role, so there is always a second person to approve.
 
-Ledger lines: every transfer has line 1, the DEBIT on the sender (`-(amount + fee)`), and line 2, the CREDIT to the receiver (`+amount`). A withdrawal with a fee adds line 3, a CREDIT of `+fee` to the FEES account. The side is not stored: a negative amount is a debit.
+Ledger lines: every completed transfer has line 1, the DEBIT on the sender (`-(amount + fee)`), and line 2, the CREDIT to the receiver (`+amount`). A withdrawal with a fee adds line 3, a CREDIT of `+fee` to the FEES account. The side is not stored: a negative amount is a debit. A payment on hold has no lines yet (section 3.8).
 
 ### 3.2 Procedure signatures
 
 ```sql
 CALL sp_transfer(p_idempotency_key, p_from_account_id, p_to_account_id, p_amount, p_note,
-                 @transfer_id, @result);        -- @result is 'CREATED' or 'REPLAYED'
+                 @transfer_id, @result);        -- @result is 'CREATED', 'HELD' or 'REPLAYED'
      -- a withdrawal (wallet to SYSTEM) also charges the fee set in policies
 CALL sp_set_limit(p_account_id, p_actor_id, p_limit_type, p_amount, @effective_from);
      -- p_limit_type 'PER_TRANSFER' or 'DAILY'; lowering applies now, a raise at @effective_from
@@ -82,13 +82,14 @@ CALL sp_request_change(p_actor_id, p_change_type, p_target_id, p_field_name, p_n
 CALL sp_decide_change(p_approval_id, p_checker_id, p_decision, p_note, @result_id);
      -- p_decision 'APPROVE' or 'REJECT'; @result_id is the reversal's transfer_id, else NULL
 CALL sp_review_alert(p_alert_id, p_reviewer_id, p_decision, p_note);
-     -- p_decision is 'CONFIRMED_FRAUD' or 'FALSE_ALARM'; confirming freezes the sender
+     -- p_decision is 'CONFIRMED_FRAUD' or 'FALSE_ALARM'; confirming freezes the sender.
+     -- On a payment on hold, confirming stops it; the last false alarm releases it
 CALL sp_account_statement(p_account_id, p_from_date, p_to_date);
      -- one result set: transfer_id, created_at, transfer_type, entry_side (from the sign),
      -- counterparty_account_no, counterparty_name, note, fee, reverses_transfer_id,
      -- amount (signed; a withdrawal's includes its fee), running_balance
 CALL sp_verify_ledger();
-     -- one result set of 4 rows: check_name, measured, result ('PASS' or 'FAIL')
+     -- one result set of 5 rows: check_name, measured, result ('PASS' or 'FAIL')
 CALL sp_money_trail(p_account_id, p_since, p_max_hops);   -- extended
      -- hop, transfer_id, created_at, transfer_type, from/to account_no and name, amount
 ```
@@ -162,6 +163,7 @@ Every custom error uses SQLSTATE `45000`. `mysql.connector.Error` exposes `.errn
 | 5021 | sp_review_alert | Already reviewed | "Someone already reviewed this alert." | 409 |
 | 5022 | sp_review_alert | Reviewer is not an active analyst or admin | "You can't review alerts." | 403 |
 | 5023 | sp_review_alert | Bad decision value | "Choose Confirm fraud or False alarm." | 400 |
+| 5024 | sp_review_alert | A false alarm would release a payment on hold while the sender or receiver is frozen | The procedure's message | 409 |
 | 5030 | sp_transfer | Above the per-transfer limit | The procedure's message | 409 |
 | 5031 | sp_transfer | Over the daily limit (a rolling 24 hours) | The procedure's message | 409 |
 | 5032 | sp_transfer | New-payee cap during the cooling period | The procedure's message | 409 |
@@ -171,7 +173,7 @@ Every custom error uses SQLSTATE `45000`. `mysql.connector.Error` exposes `.errn
 | 5042 | sp_decide_change | Request not found | "Request not found." | 404 |
 | 5043 | sp_decide_change | Already decided, usually by someone a moment earlier | "Someone already decided this request." | 409 |
 | 5044 | sp_decide_change | Deciding your own request | "A different person must decide your request." | 403 |
-| 5045 | sp_request_change, sp_decide_change | Reversal not allowed: not a wallet-to-wallet payment, already reversed, or already requested | The procedure's message | 409 |
+| 5045 | sp_request_change, sp_decide_change | Reversal not allowed: not a wallet-to-wallet payment, never went through (on hold or rejected), already reversed, or already requested | The procedure's message | 409 |
 | 5046 | sp_decide_change | The receiver no longer holds enough to reverse | The procedure's message | 409 |
 | 5047 | sp_request_change | Target (wallet, transfer, rule, policy or user) not found | The procedure's message | 404 |
 | 5048 | sp_request_change, sp_decide_change | Invalid new value, or a fee minimum above the maximum | The procedure's message, as a field error | 400 |
@@ -185,7 +187,7 @@ Every custom error uses SQLSTATE `45000`. `mysql.connector.Error` exposes `.errn
 
 - **Admin work** (loading `schema.sql`, `seed.sql`, running the tests): `root`.
 - **The running app**: `ledgerguard_app`, created by `db/app_user.sql`. It can read everything, and write only: user profile fields and `is_active` (not `role`), a new wallet's `account_no` and owner, and payees (not `added_at`, which the database stamps, so nobody can backdate a payee past the new-payee cap). Everything else goes through the 8 public procedures, the only ones it may execute (`sp_evaluate_fraud_rules` is trigger-only). Before running `app_user.sql`, replace `change-this-password` (2 places) and put the same value in `.env`. The script drops and recreates the login and its role, because MySQL keeps grants after a database is dropped: re-run it after every `schema.sql` reload.
-- **XAMPP (MariaDB)**: `schema.sql`, `seed.sql`, the money trail and the database tests all run on MariaDB 10.11. `app_user.sql` uses MySQL roles, so on XAMPP connect the app as `root` for local development, accept errno 4025 as well as 3819 for CHECK failures, and run the tests without the privilege suite: `pytest tests -q --ignore=tests/test_privileges.py` (expect 69 passed).
+- **XAMPP (MariaDB)**: `schema.sql`, `seed.sql`, the money trail and the database tests all run on MariaDB 10.11. `app_user.sql` uses MySQL roles, so on XAMPP connect the app as `root` for local development, accept errno 4025 as well as 3819 for CHECK failures, and run the tests without the privilege suite: `pytest tests -q --ignore=tests/test_privileges.py` (69 passed before milestone 5; not re-run since).
 
 ### 3.7 Rules the app must never break
 
@@ -197,6 +199,17 @@ Every custom error uses SQLSTATE `45000`. `mysql.connector.Error` exposes `.errn
 6. Every SQL statement uses `%s` parameters. No f-strings or concatenation with user input.
 7. Money is `decimal.Decimal` from form to database and back. Never `float`.
 8. Schema changes go in `db/` files, followed by a full test run and a re-run of `app_user.sql`. If a table, trigger or procedure count changes, update `docs/PROPOSAL.md` and the README.
+
+### 3.8 Payments held for review (milestone 5)
+
+A payment or withdrawal that raises a HIGH alert waits for an analyst instead of completing at once. Today the HIGH rules are NEW_PAYEE_LARGE, BALANCE_DRAIN and REPEATED_ALERTS (two different rules on one wallet within 60 minutes, counting the alert this payment just raised, not counting false alarms); an approved `UPDATE_RULE` on `severity` changes which rules hold.
+
+- **Holding.** `sp_transfer` inserts the transfer row (its trigger runs the rules), sees a HIGH alert on it, commits with no ledger lines and returns `'HELD'`. No new account and no status column: the money stays in the sender's wallet.
+- **Reserved, not spendable.** The available balance is the balance less the sender's payments on hold (amount plus fee). `sp_transfer`'s funds check, the reversal check in `sp_decide_change` and BALANCE_DRAIN all use it, and the dashboard and withdraw page show it.
+- **Derived status.** `v_transfer_details.status` is COMPLETED (it has ledger lines), REJECTED (no lines, and fraud was confirmed on one of its alerts) or HELD (no lines yet). It is computed, like `transfer_type`, so `transfers` stays append-only.
+- **Deciding.** In `sp_review_alert`, confirming fraud on any alert of a held payment stops it for good and freezes the sender. When a false alarm clears its last open alert, the procedure writes the ledger lines then, exactly as `sp_transfer` would have: the money moves at that moment. It refuses (5024) while the sender or receiver is frozen. It locks every account the release touches in ascending order, then the alert, and runs READ COMMITTED, so two analysts clearing one payment's alerts at once release it exactly once.
+- **History-based checks.** Attempts count: held and rejected payments still count toward velocity, spike averages, the daily limit and the new-payee cap. But only a completed payment makes a recipient "known" to NEW_PAYEE_LARGE and starts the new-payee cooling clock.
+- **Who sees what.** The sender sees "on hold" or "stopped" on the receipt; the receiver sees nothing until it completes (404 on the receipt), so a possible mule is not warned. A held payment cannot be reversed (5045): no money moved. `sp_verify_ledger` accepts a transfer with no lines only if a HIGH alert explains it, and a fifth check fails if any wallet's balance is below what its held payments reserve.
 
 ---
 
@@ -222,11 +235,11 @@ Every custom error uses SQLSTATE `45000`. `mysql.connector.Error` exposes `.errn
 | `/register` | GET, POST | anyone | Create a customer and their wallet. Name, email, 10-digit phone, password (at least 8 characters, typed twice) | One transaction: `INSERT users`, then `INSERT accounts` with a random 10-digit `account_no` starting 2 to 9; retry up to 5 times on duplicate 1062 |
 | `/login` | GET, POST | anyone | Email and password | `SELECT … FROM users WHERE email = %s`, then verify the hash |
 | `/logout` | POST | logged in | Clear the session | |
-| `/dashboard` | GET | customer | Balance, a frozen banner if frozen, both limits in force and any pending raise with when it applies, last 10 entries, links | `accounts`, `v_effective_limits`, `v_transfer_details` |
+| `/dashboard` | GET | customer | Available balance (balance less payments on hold) and the payments on hold, a frozen banner if frozen, both limits in force and any pending raise with when it applies, last 10 entries, links | `accounts`, `v_effective_limits`, `v_transfer_details` |
 | `/deposit` | GET, POST | customer | Add money "from your bank" | `sp_transfer(key, SYSTEM, wallet, …)` |
 | `/withdraw` | GET, POST | customer | Send money "to your bank". Show the fee and the total before the customer confirms | fee policies from `policies`, then `sp_transfer(key, wallet, SYSTEM, …)` |
 | `/send` | GET, POST | customer | Pay a wallet chosen by account number or saved payee; optional note (140 characters). Limit and new-payee errors show the procedure's message | Look up the receiver by `account_no` (must be a WALLET that is not yours), then `sp_transfer` |
-| `/transfers/{id}` | GET | customer | Receipt with the fee. A reversal links to the payment it undoes, and a reversed payment links to its reversal. 404 unless the customer's wallet is on one side | `v_transfer_details` |
+| `/transfers/{id}` | GET | customer | Receipt with the fee and, if not completed, "on hold" or "stopped". A reversal links to the payment it undoes, and a reversed payment links to its reversal. 404 unless the customer sent it, or received it and it completed | `v_transfer_details` |
 | `/payees` | GET, POST | customer | List; add by account number and nickname. Say that a new payee can receive at most ₹5,000 in its first 24 hours | `payees`, `policies` |
 | `/payees/{account_id}/delete` | POST | customer | Remove a saved payee | `DELETE FROM payees` |
 | `/limits` | GET, POST | customer | Both limits in force, any pending raise, and a form to change either. After a raise, say when it applies | `v_effective_limits`, `sp_set_limit` |
@@ -234,7 +247,7 @@ Every custom error uses SQLSTATE `45000`. `mysql.connector.Error` exposes `.errn
 | `/statement` | GET | customer | Date range (default: last 30 days), with fees and reversals marked; `?format=csv` downloads it | `sp_account_statement` |
 | `/analyst/alerts` | GET | staff | Queue: OPEN first, then HIGH before MEDIUM before LOW, oldest first. Filter by status and rule | `fraud_alerts` joined to `fraud_rules` and `v_transfer_details` |
 | `/analyst/alerts/{id}` | GET | staff | The alert, its transfer, the sender's last 10 transfers, other alerts on the same wallet; buttons to review, freeze, or request a reversal | same, plus `transfers` |
-| `/analyst/alerts/{id}/review` | POST | staff | Confirm fraud or mark a false alarm, with a note | `sp_review_alert` |
+| `/analyst/alerts/{id}/review` | POST | staff | Confirm fraud or mark a false alarm, with a note. The page says what the decision does to a payment on hold (stop it, release it, or wait for its other alerts) | `sp_review_alert` |
 | `/analyst/accounts/{id}` | GET | staff | A wallet: owner, status, balance, limits, recent transfers; buttons to freeze or to request an unfreeze | `accounts`, `v_effective_limits`, `v_transfer_details` |
 | `/analyst/accounts/{id}/freeze` | POST | staff | Freeze a wallet at once | `sp_freeze_wallet` |
 | `/analyst/rules` | GET, POST | staff | Each rule with its thresholds. A change becomes an `UPDATE_RULE` request, one field per request, with a reason | `fraud_rules`, `sp_request_change` |
@@ -260,7 +273,7 @@ Every custom error uses SQLSTATE `45000`. `mysql.connector.Error` exposes `.errn
 ### 4.5 Request keys (idempotency)
 
 - Every GET of `/deposit`, `/withdraw` or `/send` generates `uuid.uuid4().hex` and puts it in a hidden field `request_key`.
-- The POST passes it to `sp_transfer`. On `CREATED` or `REPLAYED`, redirect (303) to `/transfers/{id}`, so a refresh cannot resubmit.
+- The POST passes it to `sp_transfer`. On `CREATED`, `HELD` or `REPLAYED`, redirect (303) to `/transfers/{id}`, so a refresh cannot resubmit. `HELD` adds a flash saying the payment is on hold.
 - Do not disable the Send button with JavaScript. Stopping double payments is the database's job, and the demonstration double-clicks on purpose.
 - An approval needs no key: a second click on Approve gets 5043, which the page shows as "already decided".
 
@@ -292,9 +305,10 @@ Done when the naive version shows a non-zero difference and LedgerGuard shows ze
 | --- | --- | --- |
 | `tests/test_database.py` | 30 | Schema object counts, balances and books, validation errors, idempotent retries, frozen wallets, append-only guards, CHECK constraints, tamper detection, each fraud rule firing and not firing, threshold changes and their audit rows, alert review and its errors, statement running balance |
 | `tests/test_features.py` | 33 | Fees (rate, floor, cap, the third ledger line, funds for amount plus fee); limits (default, rolling 24 hours, lowering at once, raising after 24 hours, a lower request cancelling a pending raise, owner only, audited); the new-payee cap; reversals (both wallets restored, no alerts or limits, frozen wallets, receiver spent the money, payments only, once only); maker-checker (customers refused, reasons required, self-approval blocked even by a direct UPDATE, decided requests frozen, rejection changes nothing, rule, policy and role changes, admin-only approvals, freeze and unfreeze); two checkers racing, one wins |
-| `tests/test_concurrency.py` | 3 | 500 mixed payments, withdrawals and deposits from 20 threads: zero deadlocks, totals exact, fees collected equal fees charged, no negative wallet; 8 simultaneous retries of one request pay once; alert reviews (with freezes and unfreezes) and reversals racing payments on the same wallets: zero deadlocks, books exact |
+| `tests/test_concurrency.py` | 5 | 500 mixed payments, withdrawals and deposits from 20 threads: zero deadlocks, totals exact, fees collected equal fees charged, no negative wallet; 8 simultaneous retries of one request pay once; alert reviews (with freezes, unfreezes and releases of held payments) and reversals racing payments on the same wallets: zero deadlocks, books exact; three analysts clearing one held payment's three alerts at once release it exactly once; a release racing the sender's own payments never spends held money |
+| `tests/test_holds.py` | 19 | Payments on hold: a HIGH alert holds, a MEDIUM one does not; held money is reserved; replays; release, rejection, several alerts, frozen wallets (5024), no reversal of a held payment, the receiver's held money in a reversal; BALANCE_DRAIN on the available balance; a rejected payment does not make the payee known; REPEATED_ALERTS (fires, false alarms and old alerts don't count); the two ledger checks |
 | `tests/test_privileges.py` | 18 | The app login moves money, saves payees, sets limits and freezes and unfreezes through the procedures, but cannot write balances, transfers, ledger rows, alerts, rules, policies, limits, roles or approvals directly, backdate a payee, or delete history (MySQL only) |
-| `tests/test_extended.py` | 3 | Money trail through a go-between wallet; hop limit; reversals left out |
+| `tests/test_extended.py` | 4 | Money trail through a go-between wallet; hop limit; reversals and payments on hold left out |
 
 Run them with a user that can create databases (they drop and recreate `ledgerguard_test` for every test; `ledgerguard` is never touched):
 
@@ -334,14 +348,14 @@ Reload the database first: `schema.sql`, then `seed.sql`, then `app_user.sql`. F
 
 1. Log in as `priya@example.com`: the dashboard with her limits, then the statement with its running balance and the ₹5 fee on her ₹1,000 ATM withdrawal.
 2. Send ₹100 to Rohan and double-click Send: one transfer, one receipt.
-3. Spending controls. As `rohan@`, send ₹2,500 to Priya: "Above your per-transfer limit of ₹2,000.00", a limit he set himself. As `kabir@`, send ₹6,000 to Rohan (6194827305), whom he has never paid: the ₹5,000 new-payee cap refuses it. As `ananya@`, the dashboard shows her daily-limit raise to ₹1,00,000 still pending.
-4. Log in as `analyst@` (Vikram): four open alerts, one per rule, each with its reason. Confirm fraud on Aarav's balance-drain alert: his wallet freezes. As `aarav@`, try to pay: "Your wallet is frozen."
+3. Spending controls. As `rohan@`, send ₹2,500 to Priya: "Above your per-transfer limit of ₹2,000.00", a limit he set himself. As `kabir@`, send ₹6,000 to Rohan (6194827305), whom he has never paid: the ₹5,000 new-payee cap refuses it. As `ananya@`, the dashboard shows her daily-limit raise to ₹1,00,000 still pending, and her ₹12,000 to Kabir on hold: ₹34,900 of her ₹46,900 is available.
+4. Log in as `analyst@` (Vikram): six open alerts, one per rule plus Rohan's spike, each with its reason; four are on payments marked "on hold". Confirm fraud on Aarav's balance-drain alert: his ₹18,500 withdrawal is stopped (his ₹19,900 stays) and his wallet freezes. Mark Ananya's new-payee alert a false alarm: her ₹12,000 is released to Kabir. As `aarav@`, the receipt says "Stopped", and paying fails: "Your wallet is frozen."
 5. As Vikram, request an unfreeze of Aarav's wallet. The approvals queue shows it without an Approve button for him (a forged POST gets "A different person must decide your request"). Log in as `analyst2@` (Sneha) and approve it: the wallet is active again.
 6. As Sneha, approve Vikram's waiting reversal of Rohan's duplicate ₹300 dinner payment: the reversal appears on Rohan's and Aarav's statements, and the two receipts link to each other. Approve his velocity-rule change (5 transfers to 4) too.
 7. As `admin@`, open the audit log: the freeze, the alert review, the unfreeze and the rule change, each with who did it and when.
 8. Run `python scripts/race_test.py`: the naive version loses money; LedgerGuard doesn't.
 9. Run the ledger check: every row passes. In MySQL Workbench run `UPDATE accounts SET balance = balance + 500 WHERE account_id = 4;` (Priya's wallet) and run the check again: the cached-balance row fails.
-10. Extended: the money trail from Priya shows her ₹9,000 went to Kabir, who cashed out ₹15,000.
+10. Extended: the money trail from Priya shows her ₹9,000 went to Kabir, who cashed out ₹6,000.
 
 ---
 

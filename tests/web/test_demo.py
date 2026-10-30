@@ -6,7 +6,7 @@ import re
 from tests.web.helpers import csrf_from, login, logout, request_key_from, scalar, text_of
 
 PRIYA_NO, ROHAN_NO = "5830461279", "6194827305"
-AARAV, ROHAN = 3, 5
+AARAV, ROHAN, KABIR = 3, 5, 7
 
 
 def switch(client, email):
@@ -47,16 +47,30 @@ def test_the_demonstration_runs_end_to_end(client, root_conn):
     switch(c, "kabir@example.com")
     assert "New recipient: at most ₹5,000.00" in send(c, ROHAN_NO, "6000").text
     switch(c, "ananya@example.com")
-    assert "Raising to ₹1,00,000.00 from" in c.get("/dashboard").text
+    dashboard = text_of(c.get("/dashboard"))
+    assert "Raising to ₹1,00,000.00 from" in dashboard
+    assert "₹12,000.00 is on hold" in dashboard and "On hold for review" in dashboard
 
-    # 4. Vikram: four open alerts; confirming the balance drain freezes Aarav
+    # 4. Vikram: six open alerts, four of them on payments held for review.
+    #    Confirming the balance drain stops Aarav's withdrawal and freezes him;
+    #    a false alarm on Ananya's new-payee alert releases her ₹12,000 to Kabir
     switch(c, "analyst@example.com")
     open_alerts = c.get("/analyst/alerts?status=OPEN").text
-    assert len(re.findall(r'<tr class="alert-row">', open_alerts)) == 4
-    drain = scalar(root_conn, "SELECT a.alert_id FROM fraud_alerts a JOIN fraud_rules r USING (rule_id) "
-                              "WHERE r.rule_code = 'BALANCE_DRAIN'")
+    assert len(re.findall(r'<tr class="alert-row">', open_alerts)) == 6
+    assert open_alerts.count('class="held">on hold') == 4
+
+    def alert_for(rule_code):
+        return scalar(root_conn, "SELECT a.alert_id FROM fraud_alerts a JOIN fraud_rules r USING (rule_id) "
+                                 "WHERE r.rule_code = %s", (rule_code,))
+
+    drain, new_payee = alert_for("BALANCE_DRAIN"), alert_for("NEW_PAYEE_LARGE")
     post(c, f"/analyst/alerts/{drain}/review", f"/analyst/alerts/{drain}", decision="CONFIRMED_FRAUD")
+    assert scalar(root_conn, "SELECT balance FROM accounts WHERE account_id = %s", (AARAV,)) == 19900
+    post(c, f"/analyst/alerts/{new_payee}/review", f"/analyst/alerts/{new_payee}", decision="FALSE_ALARM")
+    assert scalar(root_conn, "SELECT balance FROM accounts WHERE account_id = %s", (KABIR,)) == 15975
+    withdrawal = scalar(root_conn, "SELECT transfer_id FROM transfers WHERE idempotency_key = 'seed-drain-1'")
     switch(c, "aarav@example.com")
+    assert "Stopped: our team did not allow this payment." in text_of(c.get(f"/transfers/{withdrawal}"))
     assert "Your wallet is frozen. Contact support." in send(c, PRIYA_NO, "100").text
 
     # 5. Vikram requests the unfreeze; no Approve button for him, a forged POST
@@ -94,8 +108,9 @@ def test_the_demonstration_runs_end_to_end(client, root_conn):
 
     assert logged("Vikram Rao", "accounts", "FROZEN")
     assert logged("Vikram Rao", "fraud_alerts", "CONFIRMED_FRAUD")
+    assert logged("Vikram Rao", "fraud_alerts", "FALSE_ALARM")
     assert logged("Sneha Kulkarni", "accounts", "ACTIVE")
     assert logged("Sneha Kulkarni", "fraud_rules", "count_threshold")
 
     # 9. The ledger check passes after all of it
-    assert c.get("/analyst/ledger-check").text.count(">PASS<") == 4
+    assert c.get("/analyst/ledger-check").text.count(">PASS<") == 5

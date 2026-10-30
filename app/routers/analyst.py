@@ -10,7 +10,7 @@ from fastapi import APIRouter, Depends, Form, HTTPException, Request
 from fastapi.responses import RedirectResponse
 
 from app.db import (call_procedure, call_request_change, effective_limits, fetch_all, fetch_one,
-                    get_conn, recent_entries, user_message)
+                    get_conn, recent_entries, user_message, wallet_funds)
 from app.security import require_staff, safe_back, verify_csrf
 from app.templating import flash, render
 
@@ -36,9 +36,10 @@ def wallet_alerts(conn, account_id, exclude_alert_id=0) -> list[dict]:
 
 
 def reversal_state(conn, transfer) -> dict:
-    """Can a reversal of this transfer be requested? Only a wallet-to-wallet
-    payment, not yet reversed, with no reversal already waiting. The page only
-    hides the button: sp_request_change checks all of it again (5045)."""
+    """Can a reversal of this transfer be requested? Only a completed
+    wallet-to-wallet payment (one on hold or rejected moved no money), not yet
+    reversed, with no reversal already waiting. The page only hides the
+    button: sp_request_change checks all of it again (5045)."""
     reversed_by = fetch_one(conn, "SELECT transfer_id FROM transfers WHERE reverses_transfer_id = %s",
                             (transfer["transfer_id"],))
     pending = fetch_one(conn,
@@ -50,8 +51,18 @@ def reversal_state(conn, transfer) -> dict:
     return {"reversed_by": reversed_by["transfer_id"] if reversed_by else None,
             "pending_reversal": pending,
             "can_request_reversal": (transfer["transfer_type"] == "PAYMENT"
+                                     and transfer["status"] == "COMPLETED"
                                      and reversed_by is None and pending is None)}
 
+
+def transfer_status(conn, alert_id):
+    """COMPLETED, HELD or REJECTED for the transfer an alert is on (None if no such alert)."""
+    row = fetch_one(conn,
+                    "SELECT d.status FROM fraud_alerts a "
+                    "JOIN v_transfer_details d ON d.transfer_id = a.transfer_id "
+                    "WHERE a.alert_id = %s",
+                    (alert_id,))
+    return row["status"] if row else None
 
 # -- the queue ---------------------------------------------------------------------
 
@@ -67,7 +78,8 @@ def alerts(request: Request, status: str = "", rule: str = "", conn=Depends(get_
         conn,
         "SELECT a.alert_id, a.severity, a.status, a.details, a.created_at, "
         "       r.rule_code, r.rule_name, "
-        "       d.transfer_id, d.transfer_type, d.amount, d.from_name, d.from_account_no, d.to_name "
+        "       d.transfer_id, d.transfer_type, d.amount, d.from_name, d.from_account_no, d.to_name, "
+        "       d.status AS transfer_status "
         "FROM fraud_alerts a "
         "JOIN fraud_rules r ON r.rule_id = a.rule_id "
         "JOIN v_transfer_details d ON d.transfer_id = a.transfer_id "
@@ -104,8 +116,15 @@ def alert_page(request, conn, alert_id, status_code=200, **context):
                        "FROM accounts a JOIN users u ON u.user_id = a.user_id "
                        "WHERE a.account_id = %s",
                        (sender_id,))
+    sender["on_hold"] = wallet_funds(conn, sender_id)["on_hold"]
+    # A false alarm releases a held payment only when it clears its last open alert
+    open_alerts = fetch_one(conn,
+                            "SELECT COUNT(*) AS n FROM fraud_alerts "
+                            "WHERE transfer_id = %s AND status = 'OPEN'",
+                            (alert["transfer_id"],))["n"]
     return render(request, "analyst/alert.html",
                   {"alert": alert, "t": transfer, "sender": sender,
+                   "releases": transfer["status"] == "HELD" and open_alerts == 1,
                    "entries": recent_entries(conn, sender_id),
                    "other_alerts": wallet_alerts(conn, sender_id, alert_id),
                    "form": {}, **reversal_state(conn, transfer), **context},
@@ -127,7 +146,9 @@ def review_alert(request: Request, alert_id: int, decision: str = Form(""), note
                           error=f"Keep the note to {REVIEW_NOTE_MAX} characters.")
     # The decision goes to the procedure as typed: it refuses anything but
     # CONFIRMED_FRAUD or FALSE_ALARM (5023). Confirming freezes the sender in
-    # the same transaction; the audit rows name the reviewer.
+    # the same transaction; the audit rows name the reviewer. For a payment on
+    # hold, the procedure also rejects or releases it (5024 if a wallet is frozen).
+    was_held = transfer_status(conn, alert_id) == "HELD"
     try:
         call_procedure(conn, "CALL sp_review_alert(%s, %s, %s, %s)",
                        (alert_id, user["user_id"], decision, note or None))
@@ -140,10 +161,17 @@ def review_alert(request: Request, alert_id: int, decision: str = Form(""), note
         return alert_page(request, conn, alert_id, status, form=form, error=message)
 
     if decision == "CONFIRMED_FRAUD":
-        flash(request, "Confirmed as fraud. The sender's wallet is now frozen.")
+        flash(request, "Confirmed as fraud. The payment is stopped and the sender's wallet is now frozen."
+              if was_held else "Confirmed as fraud. The sender's wallet is now frozen.")
+    elif was_held and transfer_status(conn, alert_id) == "COMPLETED":
+        flash(request, "Marked as a false alarm. The payment is released: the money has moved.")
+    elif was_held:
+        flash(request, "Marked as a false alarm. The payment stays on hold until its other alerts "
+                       "are reviewed.")
     else:
         flash(request, "Marked as a false alarm.")
     return RedirectResponse(f"/analyst/alerts/{alert_id}", status_code=303)
+
 
 
 # -- wallets -----------------------------------------------------------------------
@@ -165,7 +193,8 @@ def wallet(request: Request, account_id: int, conn=Depends(get_conn)):
                                  "  AND r.status = 'PENDING'",
                                  (account_id,))
     return render(request, "analyst/wallet.html",
-                  {"account": account, "limits": effective_limits(conn, account_id),
+                  {"account": account, "held": wallet_funds(conn, account_id)["held"],
+                   "limits": effective_limits(conn, account_id),
                    "entries": recent_entries(conn, account_id),
                    "alerts": wallet_alerts(conn, account_id),
                    "pending_unfreeze": pending_unfreeze})
@@ -195,6 +224,7 @@ RULE_FIELDS = {
     "AMOUNT_SPIKE": ("amount_threshold", "count_threshold", "window_minutes", "factor"),
     "NEW_PAYEE_LARGE": ("amount_threshold",),
     "BALANCE_DRAIN": ("amount_threshold", "factor"),
+    "REPEATED_ALERTS": ("count_threshold", "window_minutes"),
 }
 COMMON_FIELDS = ("severity", "is_active")
 FIELD_LABELS = {"severity": "Severity", "is_active": "Active",
@@ -291,7 +321,8 @@ def request_rule_change(request: Request, rule_id: int = Form(0), field: str = F
 @router.get("/ledger-check")
 def ledger_check(request: Request, conn=Depends(get_conn)):
     """sp_verify_ledger: entries sum to zero, transfers match their lines,
-    cached balances match the ledger, reversals mirror their payments."""
+    cached balances match the ledger, reversals mirror their payments, and
+    every wallet still holds the money its payments on hold reserve."""
     checks = call_procedure(conn, "CALL sp_verify_ledger()")
     # The procedure is a UNION ALL: the first row measures rupees (a SUM), the
     # rest count rows. A UNION column has one type, so MySQL widens the counts

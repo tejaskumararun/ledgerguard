@@ -111,7 +111,7 @@ def test_ledgerguard_keeps_the_books_exact_under_concurrency():
     assert result.created == 0
     assert result.wrong == 0 and result.negative == 0
     assert result.deadlocks == 0
-    assert result.checks == "4/4 PASS"
+    assert result.checks == "5/5 PASS"
 
 
 # -- the report ----------------------------------------------------------------------
@@ -121,7 +121,7 @@ def fake_result(version, think_ms, created, wrong=0):
     return race_test.RunResult(version, think_ms, accepted=90, refused=10, deadlocks=0,
                                total_before=before, total_after=before + Decimal(created),
                                negative=0, wrong=wrong, seconds=0.5,
-                               checks="4/4 PASS" if think_ms is None else "-")
+                               checks="5/5 PASS" if think_ms is None else "-")
 
 
 def test_the_summary_gives_median_and_range_per_setting():
@@ -131,7 +131,7 @@ def test_the_summary_gives_median_and_range_per_setting():
     assert lines[0].startswith("Naive, 0 ms think: 3 run(s), created/lost median ₹300.00 "
                                "(range ₹100.00 to ₹900.00)")
     assert lines[1].startswith("LedgerGuard: 1 run(s), created/lost median ₹0.00")
-    assert lines[1].endswith("ledger check 4/4 PASS")
+    assert lines[1].endswith("ledger check 5/5 PASS")
 
 
 def test_main_saves_the_chart_and_the_table(tmp_path):
@@ -141,5 +141,5 @@ def test_main_saves_the_chart_and_the_table(tmp_path):
     assert [r.version for r in results] == ["Naive", "LedgerGuard"]
     assert chart.read_bytes()[:8] == b"\x89PNG\r\n\x1a\n"
     text = table.read_text(encoding="utf-8")
-    assert "| LedgerGuard | - |" in text and "4/4 PASS" in text
+    assert "| LedgerGuard | - |" in text and "5/5 PASS" in text
     assert "## Summary" in text

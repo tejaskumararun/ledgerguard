@@ -124,7 +124,7 @@ def test_an_unknown_rule_is_not_found(sneha):
 def test_the_ledger_check_passes_on_the_demo_data(sneha):
     page = sneha.get("/analyst/ledger-check").text
     assert "Every check passes" in page
-    assert page.count(">PASS<") == 4
+    assert page.count(">PASS<") == 5
 
 
 def test_the_ledger_check_catches_a_tampered_balance(sneha, root_conn):
@@ -135,7 +135,7 @@ def test_the_ledger_check_catches_a_tampered_balance(sneha, root_conn):
     row = next(r for r in re.findall(r'<tr class="check">(.*?)</tr>', page, re.S)
                if "cached balance" in r)
     assert ">FAIL<" in row and '<td class="num">1</td>' in row
-    assert page.count(">PASS<") == 3
+    assert page.count(">PASS<") == 4
 
 
 def test_customers_cannot_run_the_ledger_check(client):

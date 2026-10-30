@@ -7,8 +7,9 @@
 --
 -- Follows money out of one wallet: its outgoing transfers since p_since, then
 -- what each receiving wallet sent on after that money arrived, up to
--- p_max_hops hops. Withdrawals to the bank end a path, and reversals are left
--- out. Each transfer appears once, at the smallest hop that reaches it. This
+-- p_max_hops hops. Withdrawals to the bank end a path, and reversals and
+-- payments that never completed (still on hold, or rejected) are left out:
+-- they moved no money. Each transfer appears once, at the smallest hop that reaches it. This
 -- is how investigators spot "mule" wallets that receive stolen money and pass
 -- it on.
 -- =============================================================================
@@ -28,6 +29,7 @@ BEGIN
     SELECT 1 AS hop, t.transfer_id, t.to_account_id, t.created_at,
            CAST(CONCAT(',', t.from_account_id, ',', t.to_account_id, ',') AS CHAR(1000)) AS path
       FROM transfers t
+      JOIN ledger_entries le ON le.transfer_id = t.transfer_id AND le.line_no = 1   -- completed
      WHERE t.from_account_id = p_account_id
        AND t.reverses_transfer_id IS NULL
        AND t.created_at >= p_since
@@ -40,6 +42,7 @@ BEGIN
       JOIN transfers t ON t.from_account_id = tr.to_account_id
                       AND t.created_at >= tr.created_at
                       AND t.reverses_transfer_id IS NULL
+      JOIN ledger_entries le ON le.transfer_id = t.transfer_id AND le.line_no = 1   -- completed
      WHERE tr.hop < p_max_hops
        AND LOCATE(CONCAT(',', t.to_account_id, ','), tr.path) = 0   -- no cycles
   )

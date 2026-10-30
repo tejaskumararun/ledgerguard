@@ -4,15 +4,21 @@
 -- Run as root AFTER schema.sql:   mysql -u root -p -e "source db/seed.sql"
 -- Every demo login uses the password  demo1234  (Argon2id hashes below).
 --
--- Story: 20 days of ordinary wallet activity, then in the last hour four
+-- Story: 20 days of ordinary wallet activity, then in the last hour five
 -- suspicious patterns, one per fraud rule. The alert queue starts with:
 --   VELOCITY         Rohan made 5 payments in 4 minutes, paying Aarav Rs 300
 --                    twice for the same dinner
 --   AMOUNT_SPIKE     Priya paid Kabir Rs 9,000; she usually sends about Rs 500
---   NEW_PAYEE_LARGE  Ananya paid Kabir Rs 12,000, her first payment to him
---   BALANCE_DRAIN    Aarav withdrew Rs 18,500 of his Rs 19,900 (plus a Rs 25 fee)
--- Kabir then cashed out Rs 15,000 without tripping any rule; the money-trail
--- query (extended feature) shows he received both flagged payments.
+--   NEW_PAYEE_LARGE  Ananya paid Kabir Rs 12,000, her first payment to him: ON HOLD
+--   BALANCE_DRAIN    Aarav tried to withdraw Rs 18,500 of his Rs 19,900 (plus a
+--                    Rs 25 fee): ON HOLD
+--   REPEATED_ALERTS  Rohan, already flagged for velocity, paid Aarav Rs 2,000,
+--                    ten times his usual (AMOUNT_SPIKE too): ON HOLD
+-- HIGH alerts hold the payment: no money moves until an analyst decides, and
+-- the sender sees it reserved. Kabir then cashed out Rs 6,000 of the Rs 10,000
+-- he really has (Ananya's Rs 12,000 is still on hold) without tripping any
+-- rule; the money-trail query (extended feature) shows Priya's money reaching
+-- him.
 --
 -- Also ready for the demo:
 --   * Rohan lowered his own per-transfer limit to Rs 2,000 ten days ago.
@@ -129,9 +135,15 @@ CALL sp_transfer('seed-newpayee-1', 6, 7, 12000.00, 'Consulting fee', @t, @r);
 SET TIMESTAMP = UNIX_TIMESTAMP(@real_now - INTERVAL 10 MINUTE);
 CALL sp_transfer('seed-drain-1', 3, 1, 18500.00, 'Withdrawal to bank', @t, @r);
 
--- Kabir cashes out Rs 15,000: no rule fires
+-- Kabir cashes out Rs 6,000 of his Rs 10,000: no rule fires
 SET TIMESTAMP = UNIX_TIMESTAMP(@real_now - INTERVAL 5 MINUTE);
-CALL sp_transfer('seed-cashout-1', 7, 1, 15000.00, 'Withdrawal to bank', @t, @r);
+CALL sp_transfer('seed-cashout-1', 7, 1, 6000.00, 'Withdrawal to bank', @t, @r);
+
+-- REPEATED_ALERTS: Rohan pays Aarav Rs 2,000, ten times his usual Rs 200
+-- (AMOUNT_SPIKE). With his VELOCITY alert 42 minutes ago, that is two different
+-- rules within the hour: held. Last, so alerts 1 to 4 keep the order above.
+SET TIMESTAMP = UNIX_TIMESTAMP(@real_now - INTERVAL 4 MINUTE);
+CALL sp_transfer('seed-repeat-1', 5, 3, 2000.00, 'Bike repair', @t, @r);
 
 -- Two requests from Vikram waiting for a second person
 SET TIMESTAMP = UNIX_TIMESTAMP(@real_now - INTERVAL 3 MINUTE);
@@ -145,10 +157,13 @@ CALL sp_request_change(3, 'UPDATE_RULE', @velocity, 'count_threshold', '4',
 SET TIMESTAMP = DEFAULT;
 SET @app_user_id = NULL;
 
--- Expected: 4 open alerts (one per rule), 2 pending requests, every check PASS
+-- Expected: 6 open alerts (one per rule, plus Rohan's spike), 3 payments on
+-- hold, 2 pending requests, every check PASS
 SELECT r.rule_code, a.severity, a.details
   FROM fraud_alerts a JOIN fraud_rules r ON r.rule_id = a.rule_id
  ORDER BY a.alert_id;
+SELECT transfer_id, from_name, to_name, amount, fee, status
+  FROM v_transfer_details WHERE status = 'HELD' ORDER BY transfer_id;
 SELECT approval_id, change_type, target_id, field_name, new_value, status
   FROM approval_requests ORDER BY approval_id;
 CALL sp_verify_ledger();

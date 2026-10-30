@@ -29,7 +29,7 @@ def test_schema_has_expected_objects(bank):
     assert count("SELECT COUNT(*) FROM information_schema.triggers WHERE trigger_schema = %s") == 16
     assert count("SELECT COUNT(*) FROM information_schema.routines "
                  "WHERE routine_schema = %s AND routine_type = 'PROCEDURE'") == 9
-    assert bank.scalar("SELECT COUNT(*) FROM fraud_rules") == 4
+    assert bank.scalar("SELECT COUNT(*) FROM fraud_rules") == 5
     assert bank.scalar("SELECT COUNT(*) FROM policies") == 8
     assert bank.system_account is not None and bank.fees_account is not None
 
@@ -242,11 +242,15 @@ def test_new_payee_large_amount(bank):
     _, c = bank.customer("Kabir")
     bank.add_payee(ua, c, "Kabir", added_at=datetime.now() - timedelta(days=2))  # saved, never paid
     bank.transfer(a, b, 500)                     # small first payment: fine
-    first_big = bank.transfer(a, c, 10000)[0]    # first payment to Kabir, Rs 10,000
+    first_big = bank.transfer(a, c, 10000)[0]    # first payment to Kabir, Rs 10,000: held
+    second_big = bank.transfer(a, c, 10000)[0]   # still new: the first one never went through
+    analyst = bank.add_user("Vikram", "ANALYST")
+    for alert in bank.alerts("NEW_PAYEE_LARGE"):  # both released
+        bank.call("sp_review_alert", (alert["alert_id"], analyst, "FALSE_ALARM", None))
     bank.transfer(a, c, 10000)                   # Kabir is no longer new
     bank.withdraw(a, 10000)                      # the bank is not a payee
     alerts = bank.alerts("NEW_PAYEE_LARGE")
-    assert [x["transfer_id"] for x in alerts] == [first_big]
+    assert [x["transfer_id"] for x in alerts] == [first_big, second_big]
     assert alerts[0]["severity"] == "HIGH"
 
 

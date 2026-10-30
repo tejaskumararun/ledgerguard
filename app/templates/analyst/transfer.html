@@ -5,6 +5,12 @@
 {% block content %}
 {% set status_labels = {"OPEN": "Open", "CONFIRMED_FRAUD": "Confirmed fraud", "FALSE_ALARM": "False alarm"} %}
 <h1>Transfer {{ t.transfer_id }}: {{ t.transfer_type | lower | capitalize }}</h1>
+{% if t.status == "HELD" %}
+  <p class="flash warning banner">On hold: no money has moved. Confirming fraud stops this
+    payment for good; once every alert on it is a false alarm, it is released.</p>
+{% elif t.status == "REJECTED" %}
+  <p class="flash error banner">Stopped: fraud was confirmed, so this payment never went through.</p>
+{% endif %}
 <table class="receipt">
   <tr><th>When</th><td>{{ t.created_at | when }}</td></tr>
   <tr><th>From</th><td>{% if t.from_account_id is not none and t.transfer_type != "DEPOSIT" %}

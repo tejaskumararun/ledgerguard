@@ -10,7 +10,8 @@ Built on MySQL (triggers, stored procedures, window functions, recursive queries
 - **Safe under concurrency.** Every procedure takes its locks in one global order: approval request, then wallets by ascending id, then alerts. The test suite fires 500 simultaneous payments, withdrawals and deposits from 20 threads, then races alert reviews, reversals and unfreezes against payments, and checks that not one rupee is lost or created, fees add up, and no deadlock occurs.
 - **No double payments.** Every payment request carries a unique key. A retry, even eight arriving at once, returns the original transfer instead of paying again.
 - **Spending limits.** Each wallet has a per-transfer and a daily limit. Lowering one applies at once; raising one waits 24 hours, so a thief cannot raise it and empty the wallet. A new payee can receive at most ₹5,000 in its first 24 hours. Defaults, fees and delays live in a `policies` table.
-- **Real-time fraud rules.** A trigger checks each transfer for velocity, amount spikes, large first payments to a new payee, and balance drains, and raises alerts in the same transaction. Analysts confirm or dismiss alerts, and confirming fraud freezes the wallet.
+- **Real-time fraud rules.** A trigger checks each transfer for velocity, amount spikes, large first payments to a new payee, balance drains, and repeated alerts (two different rules on one wallet within an hour), and raises alerts in the same transaction. Analysts confirm or dismiss alerts, and confirming fraud freezes the wallet.
+- **Suspicious payments wait for a person.** A payment that raises a HIGH alert is held: it is recorded, but no money moves, and the sender sees it reserved in their wallet. A false alarm releases it; confirmed fraud stops it for good. No extra account or status column: the money stays in the sender's wallet, and the status is derived from the ledger (no lines yet means on hold).
 - **Maker-checker approvals.** Unfreezing a wallet, reversing a payment, and changing a fraud rule, a policy or a user's role need a second person. A CHECK constraint makes self-approval impossible even outside the procedures, and when two checkers decide one request at once, exactly one wins.
 - **Reversals, not edits.** A wrong payment is undone by a new transfer linked to it, at most once. The original is never changed.
 - **Tamper-resistant history.** Transfers, ledger entries and the audit log are append-only, and a decided approval can never change. Changes to roles, wallet status, limits, rules, policies and alert decisions are logged with old values, new values and who made them.
@@ -30,12 +31,13 @@ pip install -r requirements.txt
 pytest tests -q                                 # set LG_TEST_DB_PASSWORD first
 ```
 
-Full setup: `KICKOFF.md`. Implementation spec: `docs/SPEC.md`.
+Full setup, running the app, every page and troubleshooting: `USAGE.md`. Implementation spec: `docs/SPEC.md`.
 
 ## Status
 
 | Part | Status |
 | --- | --- |
-| Database layer (`db/`) | Done: 87 tests passing on MySQL 8.0; 69 on MariaDB 10.11 (all but the privilege tests) |
-| Web app (`app/`) | Done: customer and staff screens, 290 web tests in `tests/web/` (MySQL 8.0; not yet run on MariaDB) |
-| Race demonstration (`scripts/race_test.py`) | In progress |
+| Database layer (`db/`) | Done: 109 tests passing on MySQL 8.0. Before milestone 5, 69 of the then 87 passed on MariaDB 10.11 (all but the privilege tests) |
+| Web app (`app/`) | Done: customer and staff screens, 302 web tests in `tests/web/` (MySQL 8.0; not yet run on MariaDB) |
+| Race demonstration (`scripts/race_test.py`) | Done: the naive design created money in 10 of 10 runs (median ₹7,438.65 of ₹10,000); LedgerGuard ₹0.00 in 5 of 5. Results in `docs/race-result.md` |
+| Payments held for review (milestone 5) | Done: HIGH alerts hold the payment until an analyst releases or stops it; 19 database tests, 2 concurrency races and 12 web tests. In all, 428 tests pass on MySQL 8.0 (MariaDB not re-run since this milestone) |

@@ -60,3 +60,14 @@ def test_money_trail_leaves_out_reversals(trail_bank):
     bank.decide(bank.request(maker, "REVERSE_TRANSFER", payment), checker)
     rows = bank.call("sp_money_trail", (a, since, 3))[0]
     assert [(r["from_name"], r["to_name"]) for r in rows] == [("A", "B")]
+
+
+def test_money_trail_leaves_out_payments_on_hold(trail_bank):
+    bank = trail_bank
+    _, a = bank.customer("A", deposit=10000)
+    _, b = bank.customer("B")
+    since = datetime.now() - timedelta(minutes=1)
+    bank.transfer(a, b, 1000)
+    assert bank.withdraw(a, 8500)[1] == "HELD"   # 94% of the Rs 9,000 left: no money moved
+    rows = bank.call("sp_money_trail", (a, since, 3))[0]
+    assert [(r["from_name"], r["to_name"]) for r in rows] == [("A", "B")]

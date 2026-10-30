@@ -4,7 +4,14 @@
 {% set labels = {"DEPOSIT": "Money added", "WITHDRAWAL": "Withdrawal to bank",
                  "PAYMENT": "Payment", "REVERSAL": "Reversal"} %}
 <h1>{{ labels[t.transfer_type] }}</h1>
-<p class="amount-line {{ 'debit' if sent else 'credit' }}">
+{% if t.status == "HELD" %}
+  <p class="flash warning banner">On hold: our team is checking this payment. The money is
+    reserved in your wallet and has not moved yet.</p>
+{% elif t.status == "REJECTED" %}
+  <p class="flash error banner">Stopped: our team did not allow this payment. No money left
+    your wallet.</p>
+{% endif %}
+<p class="amount-line {{ 'held' if t.status != 'COMPLETED' else 'debit' if sent else 'credit' }}">
   {{ (-(t.amount + t.fee) if sent else t.amount) | inr }}
 </p>
 
@@ -20,7 +27,8 @@
   <tr><th>Amount</th><td>{{ t.amount | inr }}</td></tr>
   {% if t.fee %}
     <tr><th>Fee</th><td>{{ t.fee | inr }}</td></tr>
-    <tr><th>Total taken from your wallet</th><td>{{ (t.amount + t.fee) | inr }}</td></tr>
+    <tr><th>{{ "Total taken from your wallet" if t.status == "COMPLETED" else "Total reserved" if t.status == "HELD" else "Total" }}</th>
+        <td>{{ (t.amount + t.fee) | inr }}</td></tr>
   {% endif %}
   {% if t.note %}<tr><th>Note</th><td>{{ t.note }}</td></tr>{% endif %}
 </table>

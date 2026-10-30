@@ -12,7 +12,7 @@ from fastapi import APIRouter, Depends, Form, HTTPException, Query, Request
 from fastapi.responses import RedirectResponse, Response
 
 from app.db import (call_procedure, call_set_limit, call_transfer, effective_limits, fetch_all,
-                    fetch_one, get_conn, recent_entries, user_message)
+                    fetch_one, get_conn, recent_entries, user_message, wallet_funds)
 from app.formatting import inr, parse_amount, when, withdrawal_fee
 from app.security import require_customer, verify_csrf
 from app.templating import flash, render
@@ -31,7 +31,8 @@ def run_transfer(request, conn, template, context, request_key,
     """Moves money through sp_transfer (rule 1), then redirects (303) to the
     receipt, so refreshing the page can't resubmit. A refusal the user can act
     on (funds, limits, frozen) is shown on the form; anything else is a bug and
-    goes to the generic error page. `messages` lets a page reword an errno."""
+    goes to the generic error page. `messages` lets a page reword an errno.
+    A HELD payment also goes to its receipt, which says it is under review."""
     try:
         transfer_id, result = call_transfer(conn, request_key, from_account_id,
                                             to_account_id, amount, note)
@@ -43,17 +44,18 @@ def run_transfer(request, conn, template, context, request_key,
         return render(request, template, {**context, "error": message}, status_code=status)
     if result == "REPLAYED":
         flash(request, "This was already done, so nothing was charged again. Here is the receipt.")
+    elif result == "HELD":
+        flash(request, "This payment is on hold while our team checks it. The money stays "
+                       "reserved in your wallet and moves only if the check clears it.", "warning")
     return RedirectResponse(f"/transfers/{transfer_id}", status_code=303)
 
 
 @router.get("/dashboard")
 def dashboard(request: Request, user: dict = Depends(require_customer), conn=Depends(get_conn)):
     account_id = user["account_id"]
-    account = fetch_one(conn,
-                        "SELECT account_no, status, balance FROM accounts WHERE account_id = %s",
-                        (account_id,))
     return render(request, "dashboard.html",
-                  {"account": account, "limits": effective_limits(conn, account_id),
+                  {"account": wallet_funds(conn, account_id),
+                   "limits": effective_limits(conn, account_id),
                    "entries": recent_entries(conn, account_id)})
 
 
@@ -97,10 +99,9 @@ def fee_policy(conn) -> dict:
 
 
 def withdraw_context(conn, user, request_key, amount=""):
-    balance = fetch_one(conn, "SELECT balance FROM accounts WHERE account_id = %s",
-                        (user["account_id"],))["balance"]
-    return {"request_key": request_key, "amount": amount, "balance": balance,
-            "fee": fee_policy(conn)}
+    funds = wallet_funds(conn, user["account_id"])
+    return {"request_key": request_key, "amount": amount, "available": funds["available"],
+            "on_hold": funds["on_hold"], "fee": fee_policy(conn)}
 
 
 @router.get("/withdraw")
@@ -450,11 +451,14 @@ def receipt(request: Request, transfer_id: int, user: dict = Depends(require_cus
             conn=Depends(get_conn)):
     account_id = user["account_id"]
     # Only a transfer with this wallet on one side. Someone else's gets the
-    # same 404 as a missing one, so receipt ids can't be probed.
+    # same 404 as a missing one, so receipt ids can't be probed. The receiver
+    # sees a payment only once it has completed: one on hold or rejected never
+    # reached them, and telling them would warn a possible mule.
     transfer = fetch_one(conn,
                          "SELECT * FROM v_transfer_details "
-                         "WHERE transfer_id = %s AND %s IN (from_account_id, to_account_id)",
-                         (transfer_id, account_id))
+                         "WHERE transfer_id = %s "
+                         "  AND (from_account_id = %s OR (to_account_id = %s AND status = 'COMPLETED'))",
+                         (transfer_id, account_id, account_id))
     if transfer is None:
         raise HTTPException(status_code=404)
     reversed_by = fetch_one(conn, "SELECT transfer_id FROM transfers WHERE reverses_transfer_id = %s",

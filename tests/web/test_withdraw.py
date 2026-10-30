@@ -84,11 +84,11 @@ def test_a_double_click_on_confirm_pays_once(priya, root_conn):
 
 
 def test_not_enough_for_the_amount_plus_the_fee(client, root_conn):
-    login(client, "kabir@example.com")          # ₹6,975.00; the fee on that is ₹25.00
-    response = withdraw(client, "6975")
+    login(client, "kabir@example.com")          # ₹3,975.00; the fee on that is ₹19.88
+    response = withdraw(client, "3975")
     assert response.status_code == 409
-    assert "Insufficient funds for the amount plus the ₹25.00 fee" in response.text
-    assert balance(root_conn, 7) == Decimal("6975.00")
+    assert "Insufficient funds for the amount plus the ₹19.88 fee" in response.text
+    assert balance(root_conn, 7) == Decimal("3975.00")
 
 
 def test_withdrawals_obey_the_per_transfer_limit(client):

@@ -10,6 +10,8 @@
   --credit: #137333;
   --error-bg: #fdecea;
   --success-bg: #e7f4ea;
+  --warning: #7a5200;
+  --warning-bg: #fff4d6;
 }
 
 * { box-sizing: border-box; }
@@ -73,6 +75,7 @@ h1 { font-size: 24px; margin: 0 0 16px; }
 .flash { padding: 8px 12px; border-radius: 6px; margin: 0 0 16px; }
 .flash.error { background: var(--error-bg); color: var(--debit); }
 .flash.success { background: var(--success-bg); color: var(--credit); }
+.flash.warning { background: var(--warning-bg); color: var(--warning); }
 
 form.stack { display: flex; flex-direction: column; gap: 6px; max-width: 360px; }
 form.stack button { margin-top: 12px; }
@@ -122,3 +125,4 @@ th, td { padding: 8px; border-bottom: 1px solid var(--border); text-align: left;
 td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
 .debit { color: var(--debit); }
 .credit { color: var(--credit); }
+.held { color: var(--warning); }

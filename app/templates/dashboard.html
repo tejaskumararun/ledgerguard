@@ -8,7 +8,11 @@
 
 <section class="balance">
   <p class="muted">Wallet {{ account.account_no }}</p>
-  <p class="amount">{{ account.balance | inr }}</p>
+  <p class="amount">{{ account.available | inr }}</p>
+  {% if account.on_hold %}
+    <p class="muted">Available. Balance {{ account.balance | inr }}, of which
+      <span class="held">{{ account.on_hold | inr }}</span> is on hold.</p>
+  {% endif %}
 </section>
 
 <nav class="actions">
@@ -20,6 +24,27 @@
   <a href="/statement">Statement</a>
   {% if account.status == "ACTIVE" %}<a href="/freeze">Freeze my wallet</a>{% endif %}
 </nav>
+
+{% if account.held %}
+<h2>On hold for review</h2>
+<p class="muted">Our team is checking these payments. The money stays reserved in your
+  wallet and moves only if the check clears it.</p>
+<table>
+  <thead><tr><th>When</th><th>What</th><th class="num">Amount</th></tr></thead>
+  <tbody>
+  {% for h in account.held %}
+    <tr class="held-payment">
+      <td><a href="/transfers/{{ h.transfer_id }}">{{ h.created_at | when }}</a></td>
+      <td>
+        {% if h.transfer_type == "WITHDRAWAL" %}To your bank (fee {{ h.fee | inr }}){% else %}To {{ h.to_name }}{% endif %}
+        {% if h.note %}<span class="muted"> · {{ h.note }}</span>{% endif %}
+      </td>
+      <td class="num held">{{ (h.amount + h.fee) | inr }}</td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% endif %}
 
 <h2>Spending limits</h2>
 <table>

@@ -105,11 +105,14 @@ CREATE TABLE payees (
 ) ENGINE=InnoDB;
 
 -- -----------------------------------------------------------------------------
--- 5. transfers: one row per completed money movement (the business event).
---    Append-only. Written only by sp_transfer and, for reversals, by
+-- 5. transfers: one row per money movement a customer asked for (the business
+--    event). Append-only. Written only by sp_transfer and, for reversals, by
 --    sp_decide_change. The transfer type (deposit, payment, withdrawal,
 --    reversal) is NOT stored: it follows from the account types and
 --    reverses_transfer_id, so storing it would be a transitive dependency.
+--    The status (completed, on hold, rejected) is not stored either: a payment
+--    with a HIGH fraud alert is HELD, which means it has no ledger lines yet.
+--    Releasing it adds them; confirming fraud means it never gets any.
 --    A reversal is a new transfer that points at the payment it undoes; the
 --    UNIQUE key means a payment can be reversed at most once.
 -- -----------------------------------------------------------------------------
@@ -145,6 +148,7 @@ CREATE TABLE transfers (
 --        line 2  CREDIT  receiver   +amount
 --        line 3  CREDIT  FEES       +fee         (only when fee > 0)
 --    Every transfer's lines, and so the whole table, sum to zero. Append-only.
+--    A held payment has no lines until an analyst releases it.
 --    The side (DEBIT or CREDIT) is NOT stored: the sign of amount already says
 --    it, so a stored side would depend on amount, a non-key attribute, and
 --    break BCNF. sp_account_statement shows it as a computed column.
@@ -163,9 +167,10 @@ CREATE TABLE ledger_entries (
 ) ENGINE=InnoDB;
 
 -- -----------------------------------------------------------------------------
--- 7. fraud_rules: the four rules and their thresholds. The rule logic lives in
+-- 7. fraud_rules: the five rules and their thresholds. The rule logic lives in
 --    sp_evaluate_fraud_rules; this table holds the numbers. Changes need a
---    second person's approval (approval_requests).
+--    second person's approval (approval_requests). severity decides what an
+--    alert does: a HIGH alert holds the payment until an analyst decides.
 -- -----------------------------------------------------------------------------
 CREATE TABLE fraud_rules (
   rule_id           SMALLINT UNSIGNED NOT NULL AUTO_INCREMENT,
@@ -190,7 +195,8 @@ CREATE TABLE fraud_rules (
     (rule_code = 'AMOUNT_SPIKE'    AND amount_threshold IS NOT NULL AND count_threshold IS NOT NULL
                                    AND window_minutes IS NOT NULL AND factor IS NOT NULL) OR
     (rule_code = 'NEW_PAYEE_LARGE' AND amount_threshold IS NOT NULL) OR
-    (rule_code = 'BALANCE_DRAIN'   AND amount_threshold IS NOT NULL AND factor IS NOT NULL AND factor <= 1))
+    (rule_code = 'BALANCE_DRAIN'   AND amount_threshold IS NOT NULL AND factor IS NOT NULL AND factor <= 1) OR
+    (rule_code = 'REPEATED_ALERTS' AND count_threshold IS NOT NULL AND window_minutes IS NOT NULL))
 ) ENGINE=InnoDB;
 
 -- -----------------------------------------------------------------------------
@@ -299,7 +305,15 @@ CREATE TABLE audit_log (
 ) ENGINE=InnoDB;
 
 -- -----------------------------------------------------------------------------
--- View: transfers with their derived type and both parties' details
+-- View: transfers with their derived type, derived status and both parties'
+-- details. status is the one definition of a held payment:
+--   COMPLETED  it has ledger lines (line 1 exists)
+--   REJECTED   no lines, and an analyst confirmed fraud on one of its alerts
+--   HELD       no lines yet: a HIGH alert is waiting for an analyst
+-- Both are LEFT JOINs rather than subqueries in the SELECT list, so MySQL can
+-- still merge the view into the query that uses it instead of building it
+-- whole. fx joins only the first confirmed alert, so a payment with two
+-- confirmed alerts still gives one row.
 -- -----------------------------------------------------------------------------
 CREATE VIEW v_transfer_details AS
 SELECT t.transfer_id,
@@ -318,12 +332,20 @@ SELECT t.transfer_id,
        t.fee,
        t.reverses_transfer_id,
        t.note,
-       t.idempotency_key
+       t.idempotency_key,
+       CASE WHEN le.transfer_id IS NOT NULL THEN 'COMPLETED'
+            WHEN fx.alert_id IS NOT NULL    THEN 'REJECTED'
+            ELSE 'HELD' END                          AS status
   FROM transfers t
   JOIN accounts fa ON fa.account_id = t.from_account_id
   JOIN accounts ta ON ta.account_id = t.to_account_id
   LEFT JOIN users fu ON fu.user_id = fa.user_id
-  LEFT JOIN users tu ON tu.user_id = ta.user_id;
+  LEFT JOIN users tu ON tu.user_id = ta.user_id
+  LEFT JOIN ledger_entries le ON le.transfer_id = t.transfer_id AND le.line_no = 1
+  LEFT JOIN fraud_alerts fx
+         ON fx.alert_id = (SELECT MIN(x.alert_id) FROM fraud_alerts x
+                            WHERE x.transfer_id = t.transfer_id
+                              AND x.status = 'CONFIRMED_FRAUD');
 
 -- -----------------------------------------------------------------------------
 -- View: the limits in force right now for every wallet, with any pending raise.
@@ -357,7 +379,11 @@ DELIMITER //
 -- transfer's own transaction, so it must not start or end a transaction, must
 -- not return a result set, and cannot use dynamic SQL (MySQL forbids these in
 -- code run from a trigger). The balance it reads is the balance BEFORE this
--- transfer, because the ledger rows are inserted after the transfer row.
+-- transfer, because the ledger rows are inserted after the transfer row, less
+-- any money already held for review. sp_transfer reads the alerts afterwards:
+-- a HIGH one holds the payment.
+-- Every attempt counts towards velocity and spikes, held or not, but only a
+-- completed payment makes a recipient "known" to the new-payee rule.
 -- Reversals are corrections, not customer behaviour: they are never checked
 -- and never counted.
 -- -----------------------------------------------------------------------------
@@ -371,6 +397,7 @@ proc: BEGIN
   DECLARE v_from_type  VARCHAR(10);
   DECLARE v_to_type    VARCHAR(10);
   DECLARE v_balance    DECIMAL(14,2);
+  DECLARE v_held       DECIMAL(14,2);
   DECLARE v_rule_id    SMALLINT UNSIGNED;
   DECLARE v_severity   VARCHAR(10);
   DECLARE v_amount_thr DECIMAL(14,2);
@@ -394,6 +421,13 @@ proc: BEGIN
   IF v_from_type IS NULL OR v_from_type <> 'WALLET' OR v_reverses IS NOT NULL THEN
     LEAVE proc;
   END IF;
+
+  -- Money held for review is still in the wallet but already spoken for.
+  -- Earlier transfers only: this one has no ledger lines yet either.
+  SELECT COALESCE(SUM(amount + fee), 0) INTO v_held
+    FROM v_transfer_details
+   WHERE from_account_id = v_from AND status = 'HELD' AND transfer_id < p_transfer_id;
+  SET v_balance = v_balance - v_held;
 
   -- Rule 1, VELOCITY: count_threshold or more outgoing transfers within
   -- window_minutes. At most one velocity alert per wallet per window.
@@ -443,24 +477,29 @@ proc: BEGIN
     END IF;
   END IF;
 
-  -- Rule 3, NEW_PAYEE_LARGE: first ever payment to this wallet, and
-  -- amount >= amount_threshold. Withdrawals to the bank are not payees.
+  -- Rule 3, NEW_PAYEE_LARGE: no completed payment to this wallet yet, and
+  -- amount >= amount_threshold. A payment still on hold, or rejected, does not
+  -- make the recipient known. Withdrawals to the bank are not payees.
   SET v_rule_id = NULL;
   SELECT rule_id, severity, amount_threshold
     INTO v_rule_id, v_severity, v_amount_thr
     FROM fraud_rules WHERE rule_code = 'NEW_PAYEE_LARGE' AND is_active;
-  IF v_rule_id IS NOT NULL AND v_to_type = 'WALLET' AND v_amount >= v_amount_thr
-     AND NOT EXISTS (SELECT 1 FROM transfers
-                      WHERE from_account_id = v_from AND to_account_id = v_to
-                        AND reverses_transfer_id IS NULL
-                        AND transfer_id < p_transfer_id) THEN
-    INSERT INTO fraud_alerts (transfer_id, rule_id, severity, details)
-    VALUES (p_transfer_id, v_rule_id, v_severity,
-            CONCAT('First payment to this recipient: Rs ', FORMAT(v_amount, 2)));
+  IF v_rule_id IS NOT NULL AND v_to_type = 'WALLET' AND v_amount >= v_amount_thr THEN
+    SELECT COUNT(*) INTO v_count
+      FROM transfers t
+      JOIN ledger_entries le ON le.transfer_id = t.transfer_id AND le.line_no = 1
+     WHERE t.from_account_id = v_from AND t.to_account_id = v_to
+       AND t.reverses_transfer_id IS NULL
+       AND t.transfer_id < p_transfer_id;
+    IF v_count = 0 THEN
+      INSERT INTO fraud_alerts (transfer_id, rule_id, severity, details)
+      VALUES (p_transfer_id, v_rule_id, v_severity,
+              CONCAT('First payment to this recipient: Rs ', FORMAT(v_amount, 2)));
+    END IF;
   END IF;
 
-  -- Rule 4, BALANCE_DRAIN: amount >= factor x the balance before the transfer,
-  -- and amount >= amount_threshold.
+  -- Rule 4, BALANCE_DRAIN: amount >= factor x the balance available before the
+  -- transfer, and amount >= amount_threshold.
   SET v_rule_id = NULL;
   SELECT rule_id, severity, amount_threshold, factor
     INTO v_rule_id, v_severity, v_amount_thr, v_factor
@@ -469,8 +508,36 @@ proc: BEGIN
      AND v_amount >= v_factor * v_balance THEN
     INSERT INTO fraud_alerts (transfer_id, rule_id, severity, details)
     VALUES (p_transfer_id, v_rule_id, v_severity,
-            CONCAT('Takes ', ROUND(100 * v_amount / v_balance), '% of the balance of Rs ',
-                   FORMAT(v_balance, 2)));
+            CONCAT('Takes ', ROUND(100 * v_amount / v_balance), '% of the ',
+                   IF(v_held > 0, 'available ', ''), 'balance of Rs ', FORMAT(v_balance, 2)));
+  END IF;
+
+  -- Rule 5, REPEATED_ALERTS: this transfer broke a rule, and count_threshold
+  -- or more DIFFERENT rules have now flagged this wallet within
+  -- window_minutes. False alarms do not count. It runs last, so it sees the
+  -- alerts rules 1 to 4 just raised for this transfer.
+  SET v_rule_id = NULL;
+  SELECT rule_id, severity, count_threshold, window_minutes
+    INTO v_rule_id, v_severity, v_count_thr, v_window
+    FROM fraud_rules WHERE rule_code = 'REPEATED_ALERTS' AND is_active;
+  IF v_rule_id IS NOT NULL THEN
+    SELECT COUNT(*) INTO v_count FROM fraud_alerts WHERE transfer_id = p_transfer_id;
+    IF v_count > 0 THEN
+      SELECT COUNT(DISTINCT a.rule_id) INTO v_count
+        FROM fraud_alerts a
+        JOIN transfers t ON t.transfer_id = a.transfer_id
+       WHERE t.from_account_id = v_from
+         AND a.rule_id <> v_rule_id
+         AND a.status <> 'FALSE_ALARM'
+         AND t.created_at > v_created - INTERVAL v_window MINUTE
+         AND t.transfer_id <= p_transfer_id;
+      IF v_count >= v_count_thr THEN
+        INSERT INTO fraud_alerts (transfer_id, rule_id, severity, details)
+        VALUES (p_transfer_id, v_rule_id, v_severity,
+                CONCAT(v_count, ' different rules flagged this wallet within ',
+                       v_window, ' minutes'));
+      END IF;
+    END IF;
   END IF;
 END proc //
 
@@ -489,6 +556,11 @@ END proc //
 --   * Money leaving a wallet must fit the wallet's per-transfer and daily
 --     limits and, for a recipient first paid or saved in the last 24 hours,
 --     the new-payee cap. Withdrawals pay a fee set in policies.
+--   * A transfer that raises a HIGH fraud alert is HELD (p_result = 'HELD'):
+--     its row and alerts commit, but no ledger lines, so no money moves until
+--     an analyst releases it (sp_review_alert). Held money stays in the
+--     sender's wallet but is reserved: the funds check uses the balance minus
+--     the sender's held payments.
 -- Errors (SQLSTATE 45000): 5000 bad key, 5001 bad amount, 5002 same account,
 -- 5003 account not found, 5004 sender frozen, 5005 receiver frozen,
 -- 5006 insufficient funds, 5007 key reused for a different transfer,
@@ -526,6 +598,8 @@ proc: BEGIN
   DECLARE v_first_paid    DATETIME(6);
   DECLARE v_saved_at      DATETIME(6);
   DECLARE v_since         DATETIME(6);
+  DECLARE v_held          DECIMAL(14,2);
+  DECLARE v_high          INT;
   DECLARE v_msg           VARCHAR(200);
 
   DECLARE CONTINUE HANDLER FOR NOT FOUND BEGIN END;
@@ -641,13 +715,16 @@ proc: BEGIN
       SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = v_msg, MYSQL_ERRNO = 5031;
     END IF;
 
-    -- New-payee cooling: the clock starts at the first payment to this wallet
-    -- or when it was saved as a payee, whichever came first.
+    -- New-payee cooling: the clock starts at the first completed payment to
+    -- this wallet or when it was saved as a payee, whichever came first. A
+    -- payment on hold or rejected does not start it, but does count towards
+    -- the cap below.
     IF v_to_type = 'WALLET' THEN
-      SELECT MIN(created_at) INTO v_first_paid
-        FROM transfers
-       WHERE from_account_id = p_from_account_id AND to_account_id = p_to_account_id
-         AND reverses_transfer_id IS NULL;
+      SELECT MIN(t.created_at) INTO v_first_paid
+        FROM transfers t
+        JOIN ledger_entries le ON le.transfer_id = t.transfer_id AND le.line_no = 1
+       WHERE t.from_account_id = p_from_account_id AND t.to_account_id = p_to_account_id
+         AND t.reverses_transfer_id IS NULL;
       SELECT added_at INTO v_saved_at
         FROM payees
        WHERE user_id = v_from_owner AND payee_account_id = p_to_account_id;
@@ -671,22 +748,40 @@ proc: BEGIN
       END IF;
     END IF;
 
-    IF v_from_balance < p_amount + v_fee THEN
+    -- Money held for review is still in the wallet but already spoken for.
+    -- A release for this sender needs the same wallet lock, so this is exact.
+    SELECT COALESCE(SUM(amount + fee), 0) INTO v_held
+      FROM v_transfer_details
+     WHERE from_account_id = p_from_account_id AND status = 'HELD';
+    IF v_from_balance - v_held < p_amount + v_fee THEN
       IF v_fee > 0 THEN
         SET v_msg = CONCAT('Insufficient funds for the amount plus the Rs ', FORMAT(v_fee, 2), ' fee');
       ELSE
         SET v_msg = 'Insufficient funds';
       END IF;
+      IF v_held > 0 THEN
+        SET v_msg = CONCAT(v_msg, ' (Rs ', FORMAT(v_held, 2), ' is on hold)');
+      END IF;
       SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = v_msg, MYSQL_ERRNO = 5006;
     END IF;
   END IF;
 
-  -- 7. Record the transfer (its trigger runs the fraud rules), then its ledger
-  --    lines (their trigger updates the cached balances)
+  -- 7. Record the transfer (its trigger runs the fraud rules)
   INSERT INTO transfers (idempotency_key, from_account_id, to_account_id, amount, fee, note)
   VALUES (p_idempotency_key, p_from_account_id, p_to_account_id, p_amount, v_fee, p_note);
   SET p_transfer_id = LAST_INSERT_ID();
 
+  -- 8. A HIGH alert holds the payment: commit the transfer row and its alerts
+  --    but no ledger lines, so no money moves until an analyst decides
+  SELECT COUNT(*) INTO v_high
+    FROM fraud_alerts WHERE transfer_id = p_transfer_id AND severity = 'HIGH';
+  IF v_high > 0 THEN
+    COMMIT;
+    SET p_result = 'HELD';
+    LEAVE proc;
+  END IF;
+
+  -- 9. Otherwise the ledger lines (their trigger updates the cached balances)
   INSERT INTO ledger_entries (transfer_id, line_no, account_id, amount)
   VALUES (p_transfer_id, 1, p_from_account_id, -(p_amount + v_fee)),   -- DEBIT
          (p_transfer_id, 2, p_to_account_id,    p_amount);             -- CREDIT
@@ -892,6 +987,13 @@ BEGIN
       SIGNAL SQLSTATE '45000'
         SET MESSAGE_TEXT = 'Only a wallet-to-wallet payment can be reversed', MYSQL_ERRNO = 5045;
     END IF;
+    -- A payment on hold or rejected moved no money: there is nothing to undo
+    SELECT COUNT(*) INTO v_found FROM ledger_entries WHERE transfer_id = p_target_id;
+    IF v_found = 0 THEN
+      SIGNAL SQLSTATE '45000'
+        SET MESSAGE_TEXT = 'This payment never went through, so there is nothing to reverse',
+            MYSQL_ERRNO = 5045;
+    END IF;
     -- SELECT ... INTO is a plain read. IF EXISTS (SELECT ...) would be run by
     -- InnoDB as a locking read inside a procedure, and its shared locks on
     -- approval_requests could deadlock with sp_decide_change.
@@ -993,6 +1095,7 @@ BEGIN
   DECLARE v_tt            VARCHAR(10);
   DECLARE v_locked        INT;
   DECLARE v_balance       DECIMAL(14,2);
+  DECLARE v_held          DECIMAL(14,2);
   DECLARE v_fee_min       DECIMAL(14,2);
   DECLARE v_fee_max       DECIMAL(14,2);
   DECLARE v_msg           VARCHAR(200);
@@ -1069,9 +1172,20 @@ BEGIN
         SIGNAL SQLSTATE '45000'
           SET MESSAGE_TEXT = 'This payment can no longer be reversed', MYSQL_ERRNO = 5045;
       END IF;
+      SELECT COUNT(*) INTO v_locked FROM ledger_entries WHERE transfer_id = v_target;
+      IF v_locked = 0 THEN
+        SIGNAL SQLSTATE '45000'
+          SET MESSAGE_TEXT = 'This payment never went through, so there is nothing to reverse',
+              MYSQL_ERRNO = 5045;
+      END IF;
+      -- the receiver's own held payments are spoken for, as in sp_transfer
       SELECT balance INTO v_balance FROM accounts WHERE account_id = v_orig_to;
-      IF v_balance < v_amount THEN
-        SET v_msg = CONCAT('The receiving wallet holds only Rs ', FORMAT(v_balance, 2),
+      SELECT COALESCE(SUM(amount + fee), 0) INTO v_held
+        FROM v_transfer_details
+       WHERE from_account_id = v_orig_to AND status = 'HELD';
+      IF v_balance - v_held < v_amount THEN
+        SET v_msg = CONCAT('The receiving wallet holds only Rs ', FORMAT(v_balance - v_held, 2),
+                           IF(v_held > 0, CONCAT(' after Rs ', FORMAT(v_held, 2), ' on hold'), ''),
                            ', not enough to reverse Rs ', FORMAT(v_amount, 2));
         SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = v_msg, MYSQL_ERRNO = 5046;
       END IF;
@@ -1121,11 +1235,15 @@ BEGIN
 END //
 
 -- -----------------------------------------------------------------------------
--- sp_review_alert: an analyst's decision on an open alert. Confirming fraud
--- freezes the sending wallet in the same transaction. Audit triggers log both
--- changes with the reviewer as the actor.
+-- sp_review_alert: an analyst's decision on an open alert. Audit triggers log
+-- every change with the reviewer as the actor.
+--   * Confirming fraud freezes the sending wallet in the same transaction. If
+--     the payment was on hold, it is now rejected: it never gets ledger lines.
+--   * A false alarm on the last open alert of a held payment releases it: its
+--     ledger lines are written now, exactly as sp_transfer would have, so the
+--     money moves in this transaction. Refused while either wallet is frozen.
 -- Errors: 5020 alert not found, 5021 already reviewed, 5022 reviewer not
--- allowed, 5023 invalid decision.
+-- allowed, 5023 invalid decision, 5024 held payment and a frozen wallet.
 -- -----------------------------------------------------------------------------
 CREATE PROCEDURE sp_review_alert(
   IN p_alert_id    BIGINT UNSIGNED,
@@ -1134,11 +1252,19 @@ CREATE PROCEDURE sp_review_alert(
   IN p_note        VARCHAR(255)
 )
 BEGIN
-  DECLARE v_role        VARCHAR(10);
-  DECLARE v_status      VARCHAR(20);
-  DECLARE v_transfer_id BIGINT UNSIGNED;
-  DECLARE v_sender      INT UNSIGNED;
-  DECLARE v_locked      INT;
+  DECLARE v_role         VARCHAR(10);
+  DECLARE v_status       VARCHAR(20);
+  DECLARE v_transfer_id  BIGINT UNSIGNED;
+  DECLARE v_sender       INT UNSIGNED;
+  DECLARE v_receiver     INT UNSIGNED;
+  DECLARE v_amount       DECIMAL(14,2);
+  DECLARE v_fee          DECIMAL(14,2);
+  DECLARE v_fees_account INT UNSIGNED;
+  DECLARE v_locked       INT;
+  DECLARE v_lines        INT;
+  DECLARE v_open         INT;
+  DECLARE v_confirmed    INT;
+  DECLARE v_frozen       INT;
 
   DECLARE CONTINUE HANDLER FOR NOT FOUND BEGIN END;
   DECLARE EXIT HANDLER FOR SQLEXCEPTION
@@ -1159,21 +1285,33 @@ BEGIN
   END IF;
 
   SET @app_user_id = p_reviewer_id;       -- the audit triggers read this
+  -- READ COMMITTED: the reads after the locks must see a decision another
+  -- analyst committed while this one waited (see the release below)
+  SET TRANSACTION ISOLATION LEVEL READ COMMITTED;
   START TRANSACTION;
 
-  -- Lock the sending wallet first, then the alert: the same order as
-  -- sp_transfer, whose fraud rules read that wallet's alerts while holding
-  -- the wallet's lock. The opposite order could deadlock with a transfer.
-  SELECT t.from_account_id INTO v_sender
+  -- The payment's parties and amounts never change, so a plain read is enough
+  SELECT t.transfer_id, t.from_account_id, t.to_account_id, t.amount, t.fee
+    INTO v_transfer_id, v_sender, v_receiver, v_amount, v_fee
     FROM fraud_alerts a JOIN transfers t ON t.transfer_id = a.transfer_id
    WHERE a.alert_id = p_alert_id;
   IF v_sender IS NULL THEN
     SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Alert not found', MYSQL_ERRNO = 5020;
   END IF;
-  SELECT COUNT(*) INTO v_locked FROM accounts WHERE account_id = v_sender FOR UPDATE;
+  IF v_fee > 0 THEN
+    SELECT account_id INTO v_fees_account FROM accounts WHERE account_type = 'FEES';
+  END IF;
 
-  SELECT status, transfer_id INTO v_status, v_transfer_id
-    FROM fraud_alerts WHERE alert_id = p_alert_id FOR UPDATE;
+  -- Lock every account a release could touch in ascending account_id order
+  -- (one locking read on the primary key, as in sp_transfer), then the alert.
+  -- sp_transfer's fraud rules read alerts while holding wallet locks, so
+  -- wallets first and alerts second in both, or they could deadlock.
+  SELECT COUNT(*) INTO v_locked
+    FROM accounts FORCE INDEX (PRIMARY)
+   WHERE account_id IN (v_sender, v_receiver, v_fees_account)
+     FOR UPDATE;
+
+  SELECT status INTO v_status FROM fraud_alerts WHERE alert_id = p_alert_id FOR UPDATE;
   IF v_status <> 'OPEN' THEN
     SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'This alert has already been reviewed', MYSQL_ERRNO = 5021;
   END IF;
@@ -1186,6 +1324,31 @@ BEGIN
   IF p_decision = 'CONFIRMED_FRAUD' THEN
     UPDATE accounts SET status = 'FROZEN'
      WHERE account_id = v_sender AND account_type = 'WALLET' AND status = 'ACTIVE';
+  ELSE
+    -- Release a held payment once none of its alerts is open and none was
+    -- confirmed. Two analysts clearing its two alerts at once both need the
+    -- wallet locks above, so they take turns, and the second one sees the
+    -- first one's decision here and does the release.
+    SELECT COUNT(*) INTO v_lines FROM ledger_entries WHERE transfer_id = v_transfer_id;
+    SELECT COALESCE(SUM(status = 'OPEN'), 0), COALESCE(SUM(status = 'CONFIRMED_FRAUD'), 0)
+      INTO v_open, v_confirmed
+      FROM fraud_alerts WHERE transfer_id = v_transfer_id;
+    IF v_lines = 0 AND v_open = 0 AND v_confirmed = 0 THEN
+      SELECT COUNT(*) INTO v_frozen
+        FROM accounts WHERE account_id IN (v_sender, v_receiver) AND status = 'FROZEN';
+      IF v_frozen > 0 THEN
+        SIGNAL SQLSTATE '45000'
+          SET MESSAGE_TEXT = 'This payment stays on hold while a wallet is frozen: unfreeze it first, or confirm fraud',
+              MYSQL_ERRNO = 5024;
+      END IF;
+      INSERT INTO ledger_entries (transfer_id, line_no, account_id, amount)
+      VALUES (v_transfer_id, 1, v_sender,   -(v_amount + v_fee)),       -- DEBIT
+             (v_transfer_id, 2, v_receiver,  v_amount);                 -- CREDIT
+      IF v_fee > 0 THEN
+        INSERT INTO ledger_entries (transfer_id, line_no, account_id, amount)
+        VALUES (v_transfer_id, 3, v_fees_account, v_fee);               -- CREDIT
+      END IF;
+    END IF;
   END IF;
 
   COMMIT;
@@ -1231,6 +1394,7 @@ END //
 
 -- -----------------------------------------------------------------------------
 -- sp_verify_ledger: the ledger health check. Every row should say PASS.
+-- A payment with no ledger lines is fine only if a HIGH alert held it.
 -- -----------------------------------------------------------------------------
 CREATE PROCEDURE sp_verify_ledger()
 BEGIN
@@ -1245,6 +1409,9 @@ BEGIN
             FROM transfers t
             LEFT JOIN ledger_entries le ON le.transfer_id = t.transfer_id
             LEFT JOIN accounts la ON la.account_id = le.account_id
+           WHERE le.transfer_id IS NOT NULL      -- lines to check, or no lines and
+              OR NOT EXISTS (SELECT 1 FROM fraud_alerts a   -- no HIGH alert to explain it
+                              WHERE a.transfer_id = t.transfer_id AND a.severity = 'HIGH')
            GROUP BY t.transfer_id, t.from_account_id, t.to_account_id, t.amount, t.fee
           HAVING COUNT(le.transfer_id) <> IF(t.fee > 0, 3, 2)
               OR SUM(le.amount) <> 0
@@ -1270,7 +1437,16 @@ BEGIN
    WHERE r.from_account_id <> o.to_account_id
       OR r.to_account_id <> o.from_account_id
       OR r.amount <> o.amount
-      OR o.reverses_transfer_id IS NOT NULL;
+      OR o.reverses_transfer_id IS NOT NULL
+  UNION ALL
+  SELECT 'Wallets whose held payments exceed their balance',
+         COUNT(*), IF(COUNT(*) = 0, 'PASS', 'FAIL')
+    FROM accounts a
+    JOIN (SELECT from_account_id, SUM(amount + fee) AS held
+            FROM v_transfer_details
+           WHERE status = 'HELD'
+           GROUP BY from_account_id) h ON h.from_account_id = a.account_id
+   WHERE a.balance < h.held;
 END //
 
 
@@ -1444,7 +1620,8 @@ DELIMITER ;
 -- -----------------------------------------------------------------------------
 -- Reference data
 -- -----------------------------------------------------------------------------
--- The four fraud rules with their default thresholds.
+-- The five fraud rules with their default thresholds. The HIGH ones hold the
+-- payment for an analyst.
 INSERT INTO fraud_rules
   (rule_code, rule_name, description, severity, amount_threshold, count_threshold, window_minutes, factor)
 VALUES
@@ -1459,7 +1636,10 @@ VALUES
    'HIGH',   10000.00, NULL, NULL,  NULL),
   ('BALANCE_DRAIN',   'Balance drain',
    'One transfer takes most of the wallet''s balance',
-   'HIGH',   5000.00,  NULL, NULL,  0.90);
+   'HIGH',   5000.00,  NULL, NULL,  0.90),
+  ('REPEATED_ALERTS', 'Repeated alerts',
+   'A transfer that breaks a rule when other rules already flagged the wallet recently',
+   'HIGH',   NULL,     2,    60,    NULL);
 
 -- System-wide policies for limits, new-payee cooling and fees.
 INSERT INTO policies (policy_code, policy_value, unit, description) VALUES

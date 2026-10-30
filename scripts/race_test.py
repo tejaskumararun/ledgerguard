@@ -255,7 +255,7 @@ class RunResult(NamedTuple):
     negative: int                   # wallets below zero
     wrong: int                      # wallets that don't match the accepted transfers
     seconds: float
-    checks: str = "-"               # sp_verify_ledger, LedgerGuard only: "4/4 PASS"
+    checks: str = "-"               # sp_verify_ledger, LedgerGuard only: "5/5 PASS"
 
     @property
     def created(self) -> Decimal:
@@ -363,7 +363,7 @@ def ledger_balances(account_ids) -> dict[int, Decimal]:
 
 
 def ledger_check() -> str:
-    """sp_verify_ledger's four checks, as '4/4 PASS'."""
+    """sp_verify_ledger's five checks, as '5/5 PASS'."""
     conn = connect(LEDGER_DB)
     cur = conn.cursor()
     cur.execute("CALL sp_verify_ledger()")

@@ -2,8 +2,8 @@
 
 A web-based digital wallet with a double-entry ledger, ACID transfers, real-time fraud rules as MySQL triggers, spending limits, maker-checker approvals and an append-only audit log. It is my DBMS course project, and later the transaction source for my fraud-detection ML project (placement plan P2).
 
-- **Done and tested:** the database layer in `db/` (11 tables, 2 views, 16 triggers, 9 procedures) with 87 tests in `tests/`, and the FastAPI web app in `app/` (customer and staff screens, milestones 2 and 3) with 290 web tests in `tests/web/`, including an end-to-end run of the demo (`tests/web/test_demo.py`).
-- **To build:** `scripts/race_test.py` (milestone 4), then the report. The full spec is `docs/SPEC.md`; the approved proposal is `docs/PROPOSAL.md`.
+- **Done and tested:** the database layer in `db/` (11 tables, 2 views, 16 triggers, 9 procedures, 5 fraud rules) with 109 tests in `tests/`; the FastAPI web app in `app/` (customer and staff screens, milestones 2 and 3) with 302 web tests in `tests/web/`, including an end-to-end run of the demo (`tests/web/test_demo.py`); the race demonstration `scripts/race_test.py` (milestone 4, 17 tests); and payments held for review (milestone 5: a HIGH alert holds the payment until an analyst decides).
+- **To do:** review the report and rehearse the demo. The full spec is `docs/SPEC.md`; the approved proposal is `docs/PROPOSAL.md` (a submitted copy: don't edit it).
 - **Me:** 5th-semester B.Tech AI/ML student. I'm building to learn, and I must be able to explain every line in a viva and in placement interviews.
 
 ## How to work with me
@@ -27,8 +27,8 @@ mysql -u root -p -e "source db/app_user.sql"    # least-privilege app login (MyS
 Tests (they use their own database, `ledgerguard_test`, and never touch `ledgerguard`):
 
 ```
-pytest tests -q                   # needs LG_TEST_DB_PASSWORD (root) in the environment or .env; expect 394 passed
-pytest tests/web -q               # the 290 web tests only; run one file while working on a page
+pytest tests -q                   # needs LG_TEST_DB_PASSWORD (root) in the environment or .env; expect 428 passed
+pytest tests/web -q               # the 302 web tests only; run one file while working on a page
 ```
 
 Run the app: `uvicorn app.main:app --reload`, then open http://127.0.0.1:8000
@@ -59,6 +59,9 @@ Run the app: `uvicorn app.main:app --reload`, then open http://127.0.0.1:8000
 
 - Files with `DELIMITER` (everything in `db/`) must run through the `mysql` client or MySQL Workbench. Python drivers cannot execute them.
 - `sp_evaluate_fraud_rules` runs inside a trigger, so it cannot COMMIT, return a result set or use PREPARE. Rule logic is static SQL; only thresholds live in `fraud_rules`.
+- A payment that raises a HIGH alert is held: `sp_transfer` returns `'HELD'` and writes the transfer row but no ledger lines. `sp_review_alert` writes them when the last open alert on it is a false alarm; confirmed fraud means it never gets any. The status (COMPLETED, HELD, REJECTED) is derived in `v_transfer_details`, never stored, so `transfers` stays append-only.
+- Held money is still in `accounts.balance` but reserved. Anything that lets money leave a wallet must use balance minus held (`sp_transfer`'s funds check, the reversal check in `sp_decide_change`, BALANCE_DRAIN); pages show it as "available" (`wallet_funds` in `app/db.py`). Only a completed payment makes a recipient "known" to the new-payee rule and the cooling clock.
+- `sp_review_alert` runs READ COMMITTED, like `sp_transfer`: two analysts clearing one held payment's alerts take turns on the wallet locks, and the second must see the first's decision to release it. Without it, `tests/test_concurrency.py` leaves payments stuck on hold.
 - `sp_transfer` and `sp_decide_change` run `SET TRANSACTION ISOLATION LEVEL READ COMMITTED`, which fails if a transaction is already open on the connection.
 - Lock order, in every procedure: an approval request first, then wallets in ascending `account_id` (one `SELECT … FORCE INDEX (PRIMARY) … FOR UPDATE`), then alerts. Keep it in any new code, or deadlocks come back; `tests/test_concurrency.py` races them.
 - Inside a procedure, `IF EXISTS (SELECT …)` and `SET x = (SELECT …)` run as locking reads in InnoDB. Use `SELECT … INTO` for a plain read.

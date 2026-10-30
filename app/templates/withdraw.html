@@ -2,7 +2,7 @@
 {% block title %}Withdraw{% endblock %}
 {% block content %}
 <h1>Withdraw to your bank</h1>
-<p class="muted">Available: {{ balance | inr }}. Fee: {{ fee.percent_text }}% of the amount,
+<p class="muted">Available: {{ available | inr }}{% if on_hold %} ({{ on_hold | inr }} on hold){% endif %}. Fee: {{ fee.percent_text }}% of the amount,
   at least {{ fee.minimum | inr }} and at most {{ fee.maximum | inr }}, added on top.</p>
 {% if error %}<p class="flash error">{{ error }}</p>{% endif %}
 <form method="post" action="/withdraw" class="stack" novalidate>

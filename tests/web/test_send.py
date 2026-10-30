@@ -70,7 +70,9 @@ def test_kabir_hits_the_new_payee_cap(client, root_conn):
     response = send(client, ROHAN_NO, "6000")
     assert response.status_code == 409
     assert "New recipient: at most ₹5,000.00 in the first 24 hours (₹5,000.00 left)" in response.text
-    assert send(client, ROHAN_NO, "5000").status_code == 303     # up to the cap is fine
+    # he has ₹3,975 (Ananya's ₹12,000 to him is on hold); with ₹2,000 more, up to the cap is fine
+    root_conn.cursor().execute("CALL sp_transfer('test-top-up', 1, 7, 2000.00, NULL, @t, @r)")
+    assert send(client, ROHAN_NO, "5000").status_code == 303
 
 
 def test_the_daily_limit_counts_the_last_24_hours(client):

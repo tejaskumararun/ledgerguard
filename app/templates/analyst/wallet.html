@@ -9,6 +9,11 @@
 <p>{{ account.full_name }} · {{ account.email }} · {{ account.phone }}
   {% if not account.is_active %}<span class="role">login disabled</span>{% endif %}</p>
 <p class="amount-line">{{ account.balance | inr }}</p>
+{% if held %}
+  <p class="held">On hold for review:
+    {% for h in held %}<a href="/analyst/transfers/{{ h.transfer_id }}">{{ (h.amount + h.fee) | inr }}
+      to {{ h.to_name }}</a>{{ ", " if not loop.last }}{% endfor %}</p>
+{% endif %}
 
 {% if account.status == "FROZEN" %}
   <p class="flash error banner">This wallet is frozen.</p>

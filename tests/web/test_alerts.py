@@ -1,9 +1,12 @@
-"""Milestone 3, steps 2 and 3: the alert queue, the alert page and review.
-The seed raises one alert per rule (db/seed.sql):
-    VELOCITY         MEDIUM  Rohan,  46 minutes ago
-    AMOUNT_SPIKE     MEDIUM  Priya,  30 minutes ago
-    NEW_PAYEE_LARGE  HIGH    Ananya, 20 minutes ago
-    BALANCE_DRAIN    HIGH    Aarav,  10 minutes ago"""
+"""Milestone 3, steps 2 and 3: the alert queue, the alert page and review,
+and milestone 5: reviewing a payment on hold releases or stops it.
+The seed raises one alert per rule, plus a second spike (db/seed.sql):
+    1 VELOCITY         MEDIUM  Rohan,  46 minutes ago
+    2 AMOUNT_SPIKE     MEDIUM  Priya,  30 minutes ago
+    3 NEW_PAYEE_LARGE  HIGH    Ananya, 20 minutes ago   payment on hold
+    4 BALANCE_DRAIN    HIGH    Aarav,  10 minutes ago   withdrawal on hold
+    5 AMOUNT_SPIKE     MEDIUM  Rohan,   4 minutes ago   payment on hold (with 6)
+    6 REPEATED_ALERTS  HIGH    Rohan,   4 minutes ago"""
 import re
 
 import pytest
@@ -38,9 +41,16 @@ def vikram(client):
 
 def test_the_queue_puts_high_first_then_oldest_first(vikram):
     rows = queue_rows(vikram.get("/analyst/alerts"))
-    order = [next(name for name in ("New payee, large amount", "Balance drain", "Velocity",
-                                    "Amount spike") if name in row) for row in rows]
-    assert order == ["New payee, large amount", "Balance drain", "Velocity", "Amount spike"]
+    order = [next(name for name in ("New payee, large amount", "Balance drain", "Repeated alerts",
+                                    "Velocity", "Amount spike") if name in row) for row in rows]
+    assert order == ["New payee, large amount", "Balance drain", "Repeated alerts",
+                     "Velocity", "Amount spike", "Amount spike"]
+
+
+def test_the_queue_marks_payments_on_hold(vikram):
+    rows = queue_rows(vikram.get("/analyst/alerts"))
+    held = [row for row in rows if 'class="held">on hold' in row]
+    assert len(held) == 4                    # alerts 3, 4, 5 and 6 are on held transfers
 
 
 def test_the_queue_shows_rupees_not_rs(vikram):
@@ -52,7 +62,7 @@ def test_the_queue_shows_rupees_not_rs(vikram):
 def test_filters(vikram):
     assert len(queue_rows(vikram.get("/analyst/alerts?rule=VELOCITY"))) == 1
     assert "No alerts match." in vikram.get("/analyst/alerts?status=CONFIRMED_FRAUD").text
-    assert len(queue_rows(vikram.get("/analyst/alerts?status=bogus&rule=bogus"))) == 4
+    assert len(queue_rows(vikram.get("/analyst/alerts?status=bogus&rule=bogus"))) == 6
 
 
 def test_reviewed_alerts_move_below_open_ones(vikram, root_conn):
@@ -68,17 +78,22 @@ def test_the_alert_page_shows_the_transfer_and_the_sender(vikram, root_conn):
     page = vikram.get(f"/analyst/alerts/{alert_id(root_conn, 'BALANCE_DRAIN')}").text
     assert "Takes 93% of the balance of ₹19,900.00" in page
     assert "Aarav Sharma · 4721093856" in page and "₹18,500.00 plus ₹25.00 fee" in page
-    assert len(re.findall(r'<tr class="entry', page)) == 8      # all of Aarav's history
-    assert 'class="entry flagged"' in page                      # the flagged transfer stands out
-    assert "Confirm fraud (freezes Aarav Sharma" in page
+    assert "On hold: no money has moved." in page
+    assert "balance ₹19,900.00 (₹18,525.00 on hold)" in page
+    assert len(re.findall(r'<tr class="entry', page)) == 7      # Aarav's history: the held one has no lines
+    assert "Confirm fraud (stops this payment and freezes Aarav Sharma" in page
+    assert "(releases this payment: the money moves now)" in page
+    assert "Request reversal" not in page                       # nothing has moved to reverse
 
 
 def test_other_alerts_on_the_same_wallet_are_listed(vikram, root_conn):
-    # Priya withdraws ₹5,100 of her ₹5,645: a second alert (balance drain) on her wallet
+    # Priya withdraws ₹5,100 of her ₹5,645: a balance drain, and with her spike
+    # half an hour ago, repeated alerts too. Both are HIGH, so it is held.
     root_conn.cursor().execute("CALL sp_transfer('test-drain', 4, 1, 5100.00, NULL, @t, @r)")
     page = vikram.get(f"/analyst/alerts/{alert_id(root_conn, 'AMOUNT_SPIKE')}").text
-    assert len(re.findall(r'<tr class="other-alert">', page)) == 1
-    assert "Balance drain" in page.split("Other alerts on this wallet")[1]
+    assert len(re.findall(r'<tr class="other-alert">', page)) == 2
+    others = page.split("Other alerts on this wallet")[1]
+    assert "Balance drain" in others and "Repeated alerts" in others
 
 
 def test_confirming_fraud_freezes_the_sender(vikram, root_conn):
@@ -88,9 +103,12 @@ def test_confirming_fraud_freezes_the_sender(vikram, root_conn):
     assert scalar(root_conn, "SELECT status FROM accounts WHERE account_id = %s", (AARAV,)) == "FROZEN"
 
     page = vikram.get(f"/analyst/alerts/{drain}").text
-    assert "Confirmed as fraud. The sender&#39;s wallet is now frozen." in page
+    assert "Confirmed as fraud. The payment is stopped and the sender&#39;s wallet is now frozen." in page
     assert "Confirmed fraud</strong>, by Vikram Rao" in page
     assert "FROZEN" in page and 'name="decision"' not in page    # no second review form
+    assert "Stopped: fraud was confirmed" in page
+    # the withdrawal never went through: Aarav keeps his money
+    assert scalar(root_conn, "SELECT balance FROM accounts WHERE account_id = %s", (AARAV,)) == 19900
 
 
 def test_the_freeze_and_the_review_are_audited_with_the_analyst_as_actor(vikram, root_conn):
@@ -118,6 +136,38 @@ def test_the_frozen_customer_cannot_pay(vikram, root_conn):
 def test_a_false_alarm_leaves_the_wallet_active(vikram, root_conn):
     review(vikram, alert_id(root_conn, "BALANCE_DRAIN"), "FALSE_ALARM", "Known customer")
     assert scalar(root_conn, "SELECT status FROM accounts WHERE account_id = %s", (AARAV,)) == "ACTIVE"
+
+
+def test_a_false_alarm_releases_a_held_payment(vikram, root_conn):
+    drain = alert_id(root_conn, "BALANCE_DRAIN")
+    review(vikram, drain, "FALSE_ALARM", "Called the customer")
+    page = vikram.get(f"/analyst/alerts/{drain}").text
+    assert "Marked as a false alarm. The payment is released: the money has moved." in page
+    assert "On hold" not in page
+    # ₹19,900 less the ₹18,500 withdrawal and its ₹25 fee
+    assert scalar(root_conn, "SELECT balance FROM accounts WHERE account_id = %s", (AARAV,)) == 1375
+
+
+def test_a_payment_with_two_alerts_is_released_by_the_second_false_alarm(vikram, root_conn):
+    rohan = scalar(root_conn, "SELECT transfer_id FROM transfers WHERE idempotency_key = 'seed-repeat-1'")
+    repeated, spike = 6, 5                                       # both on Rohan's ₹2,000 payment
+    review(vikram, repeated, "FALSE_ALARM")
+    page = vikram.get(f"/analyst/alerts/{repeated}").text
+    assert "The payment stays on hold until its other alerts are reviewed." in page
+    assert "(releases this payment: the money moves now)" in vikram.get(f"/analyst/alerts/{spike}").text
+    review(vikram, spike, "FALSE_ALARM")
+    assert "The payment is released" in vikram.get(f"/analyst/alerts/{spike}").text
+    assert scalar(root_conn, "SELECT status FROM v_transfer_details WHERE transfer_id = %s",
+                  (rohan,)) == "COMPLETED"
+
+
+def test_a_release_is_refused_while_the_wallet_is_frozen(vikram, root_conn):
+    root_conn.cursor().execute("CALL sp_freeze_wallet(%s, 3)", (AARAV,))
+    drain = alert_id(root_conn, "BALANCE_DRAIN")
+    response = review(vikram, drain, "FALSE_ALARM")
+    assert response.status_code == 409
+    assert "This payment stays on hold while a wallet is frozen" in response.text
+    assert scalar(root_conn, "SELECT status FROM fraud_alerts WHERE alert_id = %s", (drain,)) == "OPEN"
 
 
 def test_a_second_review_is_refused(vikram, root_conn):

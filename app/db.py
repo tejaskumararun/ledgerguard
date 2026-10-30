@@ -1,6 +1,7 @@
 """Connection pool, query helpers, and the one place where MySQL errors
 become messages for users (docs/SPEC.md section 3.5)."""
 import logging
+from decimal import Decimal
 
 import mysql.connector
 from fastapi import Request
@@ -90,6 +91,22 @@ def recent_entries(conn, account_id, limit=10) -> list[dict]:
         (account_id, limit))
 
 
+def wallet_funds(conn, account_id) -> dict:
+    """The wallet's number, status and balance, plus its payments on hold for
+    review. Held money is still in the balance but reserved: sp_transfer takes
+    it off before its funds check, so pages show available = balance - on_hold."""
+    account = fetch_one(conn,
+                        "SELECT account_no, status, balance FROM accounts WHERE account_id = %s",
+                        (account_id,))
+    held = fetch_all(conn,
+                     "SELECT transfer_id, created_at, transfer_type, to_name, amount, fee, note "
+                     "FROM v_transfer_details WHERE from_account_id = %s AND status = 'HELD' "
+                     "ORDER BY transfer_id DESC",
+                     (account_id,))
+    on_hold = sum((row["amount"] + row["fee"] for row in held), Decimal("0.00"))
+    return {**account, "held": held, "on_hold": on_hold, "available": account["balance"] - on_hold}
+
+
 def house_accounts(pool) -> dict[str, int]:
     """{'SYSTEM': id, 'FEES': id}, looked up once at startup by type rather
     than hard-coded (docs/SPEC.md 3.2). Deposits come from SYSTEM."""
@@ -109,7 +126,8 @@ RETRY_ONCE = (1213, 1205)           # deadlock, lock-wait timeout
 
 def call_transfer(conn, request_key, from_account_id, to_account_id, amount, note=None):
     """CALL sp_transfer and read its OUT parameters. Returns (transfer_id,
-    'CREATED' or 'REPLAYED'). The procedure runs its own transaction, so the
+    'CREATED', 'HELD' or 'REPLAYED'); HELD means a HIGH fraud alert stopped it
+    for review and no money has moved yet. The procedure runs its own transaction, so the
     connection must be in autocommit with no transaction open (rule 9).
     A deadlock or lock-wait timeout is retried once. That is safe only because
     of the request key: if the first try did commit, the retry is REPLAYED."""
@@ -208,6 +226,7 @@ ERRORS = {
     5021: ("Someone already reviewed this alert.", 409),
     5022: ("You can't review alerts.", 403),
     5023: ("Choose Confirm fraud or False alarm.", 400),
+    5024: (None, 409),
     5030: (None, 409),
     5031: (None, 409),
     5032: (None, 409),

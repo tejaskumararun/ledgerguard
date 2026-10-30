@@ -44,9 +44,10 @@ def vikram(client):
 def test_the_wallet_page_shows_owner_balance_alerts_and_entries(vikram):
     page = vikram.get(f"/analyst/accounts/{AARAV}").text
     assert "Wallet 4721093856" in page and "Aarav Sharma" in page
-    assert "₹1,375.00" in page                          # ₹19,900 less ₹18,525
+    assert "₹19,900.00" in page                         # his withdrawal is on hold, not taken
+    assert "On hold for review:" in page and "₹18,525.00" in page
     assert "Balance drain" in page and "Freeze wallet now" in page
-    assert page.count('<tr class="entry">') == 8
+    assert page.count('<tr class="entry">') == 7
 
 
 @pytest.mark.parametrize("account_id", [1, 2, 999999])  # SYSTEM, FEES, missing
