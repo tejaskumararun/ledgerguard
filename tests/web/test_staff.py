@@ -56,3 +56,18 @@ def test_customers_see_no_staff_nav(client):
     login(client, "priya@example.com")
     page = client.get("/dashboard").text
     assert 'class="staffnav"' not in page and 'class="count"' not in page
+
+
+def test_the_open_page_is_marked_in_the_nav(client):
+    login(client, "priya@example.com")
+    page = client.get("/statement").text
+    assert 'class="custnav"' in page
+    assert '<a href="/statement" aria-current="page">Statement</a>' in page
+    assert '<a href="/dashboard">Wallet</a>' in page               # only one tab is marked
+
+
+def test_a_staff_tab_stays_marked_on_the_pages_under_it(client):
+    login(client, "analyst@example.com")
+    page = client.get("/analyst/alerts/1").text
+    assert '<a href="/analyst/alerts" aria-current="page">Alerts</a>' in page
+    assert 'class="custnav"' not in page

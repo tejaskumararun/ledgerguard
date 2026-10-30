@@ -2,7 +2,7 @@
 
 LedgerGuard is a web-based digital wallet with a double-entry ledger, ACID transfers, real-time fraud rules, spending limits, maker-checker approvals and an append-only audit log. It is a DBMS course project that will later feed a machine-learning fraud project (placement plan P2).
 
-**Status (30 October 2026):** everything below is built and tested on MySQL 8.0.46: the database layer in `db/` (109 tests in `tests/`), the web application (sections 4.1 to 4.6, 302 web tests in `tests/web/`, including the demonstration of section 7 as one end-to-end test) and the race demonstration (section 5, 17 tests). Milestone 5 added payments held for review (section 3.8). Before milestone 5, 69 of the then 87 database tests also passed on MariaDB 10.11 (all but the MySQL-only privilege tests); it has not been re-run since. The full proposal (ER model, mapping, normalization) is in `docs/PROPOSAL.md`.
+**Status (30 October 2026):** everything below is built and tested on MySQL 8.0.46: the database layer in `db/` (109 tests in `tests/`), the web application (sections 4.1 to 4.6, 304 web tests in `tests/web/`, including the demonstration of section 7 as one end-to-end test) and the race demonstration (section 5, 17 tests). Milestone 5 added payments held for review (section 3.8). Before milestone 5, 69 of the then 87 database tests also passed on MariaDB 10.11 (all but the MySQL-only privilege tests); it has not been re-run since. The full proposal (ER model, mapping, normalization) is in `docs/PROPOSAL.md`.
 
 ---
 

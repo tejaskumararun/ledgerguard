@@ -264,7 +264,7 @@ Anything you do in the app is permanent until you reload: transfers, the ledger 
 python -m pytest tests -q
 ```
 
-Expect **428 passed** in about 4 to 7 minutes. Each test builds its own fresh database, `ledgerguard_test`, as root (using `LG_TEST_DB_PASSWORD`), so the tests never touch your demo data. The `mysql` client must be on your PATH.
+Expect **430 passed** in about 4 to 7 minutes. Each test builds its own fresh database, `ledgerguard_test`, as root (using `LG_TEST_DB_PASSWORD`), so the tests never touch your demo data. The `mysql` client must be on your PATH.
 
 While working on one area, run just its file, for example:
 

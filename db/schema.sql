@@ -1653,9 +1653,9 @@ INSERT INTO policies (policy_code, policy_value, unit, description) VALUES
    'How long a new recipient stays capped after the first payment to it or after it is saved'),
   ('NEW_PAYEE_COOLING_CAP',       5000.00, 'RUPEES',
    'Most that can be sent to a new recipient during the cooling period'),
-  ('WITHDRAWAL_FEE_PERCENT',         0.50, 'PERCENT',
+  ('WITHDRAWAL_FEE_PERCENT',         0.10, 'PERCENT',
    'Withdrawal fee as a share of the amount'),
-  ('WITHDRAWAL_FEE_MIN',             5.00, 'RUPEES',
+  ('WITHDRAWAL_FEE_MIN',             0.00, 'RUPEES',
    'Smallest withdrawal fee'),
   ('WITHDRAWAL_FEE_MAX',            25.00, 'RUPEES',
    'Largest withdrawal fee');

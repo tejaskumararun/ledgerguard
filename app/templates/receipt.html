@@ -3,6 +3,7 @@
 {% block content %}
 {% set labels = {"DEPOSIT": "Money added", "WITHDRAWAL": "Withdrawal to bank",
                  "PAYMENT": "Payment", "REVERSAL": "Reversal"} %}
+<section class="ticket">
 <h1>{{ labels[t.transfer_type] }}</h1>
 {% if t.status == "HELD" %}
   <p class="flash warning banner">On hold: our team is checking this payment. The money is
@@ -32,6 +33,7 @@
   {% endif %}
   {% if t.note %}<tr><th>Note</th><td>{{ t.note }}</td></tr>{% endif %}
 </table>
+</section>
 
 {% if t.reverses_transfer_id %}
   <p>This reverses <a href="/transfers/{{ t.reverses_transfer_id }}">payment {{ t.reverses_transfer_id }}</a>.</p>

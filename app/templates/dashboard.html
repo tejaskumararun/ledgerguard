@@ -15,14 +15,17 @@
   {% endif %}
 </section>
 
+{# Inline SVG icons (paths only, no icon font or CDN), so the page works offline #}
+{% macro icon(d) %}<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+  stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{ d }}"/></svg>{% endmacro %}
 <nav class="actions">
-  <a href="/deposit">Add money</a>
-  <a href="/withdraw">Withdraw</a>
-  <a href="/send">Send</a>
-  <a href="/payees">Payees</a>
-  <a href="/limits">Limits</a>
-  <a href="/statement">Statement</a>
-  {% if account.status == "ACTIVE" %}<a href="/freeze">Freeze my wallet</a>{% endif %}
+  <a href="/deposit">{{ icon("M12 5v14M5 12h14") }}Add money</a>
+  <a href="/withdraw">{{ icon("M12 4v11m-5-5 5 5 5-5M5 20h14") }}Withdraw</a>
+  <a href="/send">{{ icon("M22 2 11 13M22 2l-7 20-4-9-9-4z") }}Send</a>
+  <a href="/payees">{{ icon("M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8m13 10v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8") }}Payees</a>
+  <a href="/limits">{{ icon("M4 21v-7m0-4V3m8 18v-9m0-4V3m8 18v-5m0-4V3M1 14h6m2-6h6m2 8h6") }}Limits</a>
+  <a href="/statement">{{ icon("M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8zM14 2v6h6M16 13H8m8 4H8m2-8H8") }}Statement</a>
+  {% if account.status == "ACTIVE" %}<a href="/freeze">{{ icon("M12 2v20M2 12h20M5 5l14 14M19 5 5 19") }}Freeze my wallet</a>{% endif %}
 </nav>
 
 {% if account.held %}
