@@ -36,7 +36,7 @@ def test_the_form_shows_the_limits_and_the_new_payee_cap(priya):
 def test_a_payment_moves_money_and_shows_the_receipt(priya, root_conn):
     response = send(priya, ROHAN_NO, "100", note="Dinner")
     assert response.status_code == 303
-    assert balance(root_conn, PRIYA) == Decimal("5545.00")
+    assert balance(root_conn, PRIYA) == Decimal("5549.00")
     assert balance(root_conn, ROHAN) == Decimal("10650.00")
     receipt = priya.get(response.headers["location"]).text
     assert "Payment" in receipt and "Rohan Mehta" in receipt and "Dinner" in receipt
@@ -53,7 +53,7 @@ def test_the_same_request_key_pays_once(priya, root_conn):
             "request_key": request_key_from(page), "csrf_token": csrf_from(page)}
     first, second = priya.post("/send", data=data), priya.post("/send", data=data)
     assert first.headers["location"] == second.headers["location"]
-    assert balance(root_conn, PRIYA) == Decimal("5545.00")
+    assert balance(root_conn, PRIYA) == Decimal("5549.00")
 
 
 # -- the demo's spending controls (docs/SPEC.md section 7, step 3) ---------------
@@ -70,7 +70,7 @@ def test_kabir_hits_the_new_payee_cap(client, root_conn):
     response = send(client, ROHAN_NO, "6000")
     assert response.status_code == 409
     assert "New recipient: at most ₹5,000.00 in the first 24 hours (₹5,000.00 left)" in response.text
-    # he has ₹3,975 (Ananya's ₹12,000 to him is on hold); with ₹2,000 more, up to the cap is fine
+    # he has ₹3,994 (Ananya's ₹12,000 to him is on hold); with ₹2,000 more, up to the cap is fine
     root_conn.cursor().execute("CALL sp_transfer('test-top-up', 1, 7, 2000.00, NULL, @t, @r)")
     assert send(client, ROHAN_NO, "5000").status_code == 303
 
@@ -87,7 +87,7 @@ def test_not_enough_money(priya, root_conn):
     response = send(priya, ROHAN_NO, "6000")
     assert response.status_code == 409
     assert "Insufficient funds" in response.text
-    assert balance(root_conn, PRIYA) == Decimal("5645.00")
+    assert balance(root_conn, PRIYA) == Decimal("5649.00")
 
 
 def test_a_frozen_receiver_is_refused(priya, root_conn):
@@ -117,7 +117,7 @@ def test_a_bad_receiver_is_refused_before_any_money_moves(priya, root_conn, acco
     response = send(priya, account_no, "100")
     assert response.status_code == status
     assert message in response.text
-    assert balance(root_conn, PRIYA) == Decimal("5645.00")
+    assert balance(root_conn, PRIYA) == Decimal("5649.00")
 
 
 def test_a_note_longer_than_140_characters_is_refused(priya):

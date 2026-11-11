@@ -245,10 +245,10 @@ def test_clearing_one_payments_alerts_at_once_releases_it_exactly_once(bank):
 
 
 def test_a_release_racing_the_senders_payments_never_spends_held_money(bank):
-    """Aarav has Rs 10,000, of which Rs 9,025 is held (a Rs 9,000 withdrawal and
-    its fee). While an analyst releases it, eight of his payments of Rs 300 try
-    to spend the Rs 975 that is free. Whichever order they run in, exactly three
-    fit, and the release still finds its money there."""
+    """Aarav has Rs 10,000, of which Rs 9,009 is held (a Rs 9,000 withdrawal and
+    its Rs 9 fee). While an analyst releases it, eight of his payments of Rs 300
+    try to spend the Rs 991 that is free. Whichever order they run in, exactly
+    three fit, and the release still finds its money there."""
     analyst = bank.add_user("Vikram", "ANALYST")
     _, a = bank.customer("Aarav", deposit=10000)
     _, b = bank.customer("Priya")
@@ -291,6 +291,6 @@ def test_a_release_racing_the_senders_payments_never_spends_held_money(bank):
         t.join()
 
     assert sorted(outcomes, key=str) == sorted(["CREATED"] * 3 + [5006] * 5 + ["RELEASED"], key=str)
-    assert bank.balance(a) == Decimal("75.00")
+    assert bank.balance(a) == Decimal("91.00")
     assert bank.balance(b) == Decimal("900.00")
     assert set(bank.verify().values()) == {"PASS"}

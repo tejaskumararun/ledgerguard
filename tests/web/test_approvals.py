@@ -133,11 +133,11 @@ def test_rejecting_changes_nothing(sneha, root_conn):
 
 
 def test_a_reversal_is_refused_if_the_receiver_spent_the_money(sneha, root_conn):
-    # Aarav withdraws ₹1,300 (+ ₹6.50 fee) of the ₹1,375 not on hold, leaving ₹68.50
+    # Aarav withdraws ₹1,300 (+ ₹1.30 fee) of the ₹1,381.50 not on hold, leaving ₹80.20
     root_conn.cursor().execute("CALL sp_transfer('test-spend', 3, 1, 1300.00, NULL, @t, @r)")
     response = decide(sneha, REVERSAL, "APPROVE")
     assert response.status_code == 409
-    assert ("The receiving wallet holds only ₹68.50 after ₹18,525.00 on hold, "
+    assert ("The receiving wallet holds only ₹80.20 after ₹18,518.50 on hold, "
             "not enough to reverse ₹300.00") in response.text
     assert request_status(root_conn, REVERSAL) == "PENDING"
 

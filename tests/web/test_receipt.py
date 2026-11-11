@@ -11,8 +11,8 @@ def test_a_withdrawal_receipt_shows_the_fee(client, root_conn):
     page = client.get(f"/transfers/{transfer_id(root_conn, 'seed-w01')}")
     assert page.status_code == 200
     assert "Withdrawal to bank" in page.text
-    assert "-₹1,005.00" in page.text                       # what left her wallet
-    assert "₹5.00" in page.text and "ATM cash" in page.text
+    assert "-₹1,001.00" in page.text                       # what left her wallet
+    assert "₹1.00" in page.text and "ATM cash" in page.text
 
 
 def test_the_receiver_sees_a_payment_as_money_in(client, root_conn):

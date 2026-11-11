@@ -30,12 +30,12 @@ def test_the_default_statement_covers_the_last_30_days(priya):
     page = priya.get("/statement")
     assert page.status_code == 200
     assert len(entry_rows(page)) == 12           # all of Priya's history in db/seed.sql
-    assert "Opening balance ₹0.00 · Closing balance ₹5,645.00" in page.text
+    assert "Opening balance ₹0.00 · Closing balance ₹5,649.00" in page.text
 
 
 def test_the_withdrawal_fee_is_marked(priya):
     atm = next(row for row in entry_rows(priya.get("/statement")) if "ATM cash" in row)
-    assert "fee ₹5.00" in atm and "-₹1,005.00" in atm
+    assert "fee ₹1.00" in atm and "-₹1,001.00" in atm
 
 
 def test_a_narrower_range_starts_from_the_right_opening_balance(priya, root_conn):
@@ -48,7 +48,7 @@ def test_a_narrower_range_starts_from_the_right_opening_balance(priya, root_conn
                                 "JOIN transfers t USING (transfer_id) "
                                 "WHERE le.account_id = 4 AND t.created_at < %s", (start,))
     assert f"Opening balance ₹{opening:,.2f}" in page.text   # fine below ₹1 lakh
-    assert "Closing balance ₹5,645.00" in page.text
+    assert "Closing balance ₹5,649.00" in page.text
 
 
 def test_reversals_are_marked_and_linked(client, root_conn):
@@ -83,9 +83,9 @@ def test_the_csv_has_the_same_rows_with_exact_money(priya):
     rows = csv_rows(response)
     assert len(rows) == 12
     atm = next(row for row in rows if row["note"] == "ATM cash")
-    assert atm["amount"] == "-1005.00" and atm["fee"] == "5.00"
+    assert atm["amount"] == "-1001.00" and atm["fee"] == "1.00"
     assert atm["entry_side"] == "DEBIT" and atm["transfer_type"] == "WITHDRAWAL"
-    assert Decimal(rows[-1]["running_balance"]) == Decimal("5645.00")
+    assert Decimal(rows[-1]["running_balance"]) == Decimal("5649.00")
 
 
 def test_the_csv_cannot_carry_a_spreadsheet_formula(priya):

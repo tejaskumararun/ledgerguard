@@ -8,6 +8,7 @@ The seed raises one alert per rule, plus a second spike (db/seed.sql):
     5 AMOUNT_SPIKE     MEDIUM  Rohan,   4 minutes ago   payment on hold (with 6)
     6 REPEATED_ALERTS  HIGH    Rohan,   4 minutes ago"""
 import re
+from decimal import Decimal
 
 import pytest
 
@@ -77,9 +78,9 @@ def test_reviewed_alerts_move_below_open_ones(vikram, root_conn):
 def test_the_alert_page_shows_the_transfer_and_the_sender(vikram, root_conn):
     page = vikram.get(f"/analyst/alerts/{alert_id(root_conn, 'BALANCE_DRAIN')}").text
     assert "Takes 93% of the balance of ₹19,900.00" in page
-    assert "Aarav Sharma · 4721093856" in page and "₹18,500.00 plus ₹25.00 fee" in page
+    assert "Aarav Sharma · 4721093856" in page and "₹18,500.00 plus ₹18.50 fee" in page
     assert "On hold: no money has moved." in page
-    assert "balance ₹19,900.00 (₹18,525.00 on hold)" in page
+    assert "balance ₹19,900.00 (₹18,518.50 on hold)" in page
     assert len(re.findall(r'<tr class="entry', page)) == 7      # Aarav's history: the held one has no lines
     assert "Confirm fraud (stops this payment and freezes Aarav Sharma" in page
     assert "(releases this payment: the money moves now)" in page
@@ -87,7 +88,7 @@ def test_the_alert_page_shows_the_transfer_and_the_sender(vikram, root_conn):
 
 
 def test_other_alerts_on_the_same_wallet_are_listed(vikram, root_conn):
-    # Priya withdraws ₹5,100 of her ₹5,645: a balance drain, and with her spike
+    # Priya withdraws ₹5,100 of her ₹5,649: a balance drain, and with her spike
     # half an hour ago, repeated alerts too. Both are HIGH, so it is held.
     root_conn.cursor().execute("CALL sp_transfer('test-drain', 4, 1, 5100.00, NULL, @t, @r)")
     page = vikram.get(f"/analyst/alerts/{alert_id(root_conn, 'AMOUNT_SPIKE')}").text
@@ -144,8 +145,8 @@ def test_a_false_alarm_releases_a_held_payment(vikram, root_conn):
     page = vikram.get(f"/analyst/alerts/{drain}").text
     assert "Marked as a false alarm. The payment is released: the money has moved." in page
     assert "On hold" not in page
-    # ₹19,900 less the ₹18,500 withdrawal and its ₹25 fee
-    assert scalar(root_conn, "SELECT balance FROM accounts WHERE account_id = %s", (AARAV,)) == 1375
+    # ₹19,900 less the ₹18,500 withdrawal and its ₹18.50 fee
+    assert scalar(root_conn, "SELECT balance FROM accounts WHERE account_id = %s", (AARAV,)) == Decimal("1381.50")
 
 
 def test_a_payment_with_two_alerts_is_released_by_the_second_false_alarm(vikram, root_conn):

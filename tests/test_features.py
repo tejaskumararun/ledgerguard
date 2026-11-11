@@ -41,13 +41,17 @@ def staff(bank):
 # --------------------------------------------------------------------------- #
 # Fees: a third ledger line
 # --------------------------------------------------------------------------- #
-def test_withdrawal_fee_is_half_a_percent_between_5_and_25(bank):
-    _, a = bank.customer("Aarav", deposit=20000)
-    fees = [bank.rows("SELECT fee FROM transfers WHERE transfer_id = %s",
-                      (bank.withdraw(a, amount)[0],))[0]["fee"] for amount in (100, 2000, 10000)]
-    assert fees == [D("5.00"), D("10.00"), D("25.00")]
-    assert bank.balance(bank.fees_account) == D("40.00")
-    assert bank.balance(a) == D("20000.00") - D("12100.00") - D("40.00")
+def test_withdrawal_fee_is_a_tenth_of_a_percent_up_to_25(bank):
+    _, a = bank.customer("Aarav", deposit=50000)
+    bank.execute("UPDATE policies SET policy_value = 50000 "      # room for one above the cap
+                 "WHERE policy_code = 'DEFAULT_PER_TRANSFER_LIMIT'")
+    withdrawals = [bank.withdraw(a, amount)[0] for amount in (4, 2000, 40000)]
+    fees = [bank.scalar("SELECT fee FROM transfers WHERE transfer_id = %s", (t,)) for t in withdrawals]
+    assert fees == [D("0.00"), D("2.00"), D("25.00")]             # rounds to nothing, 0.1%, capped
+    assert bank.scalar("SELECT COUNT(*) FROM ledger_entries WHERE transfer_id = %s",
+                       (withdrawals[0],)) == 2                     # no fee, no fee line
+    assert bank.balance(bank.fees_account) == D("27.00")
+    assert bank.balance(a) == D("50000.00") - D("42004.00") - D("27.00")
     assert set(bank.verify().values()) == {"PASS"}
 
 
@@ -57,9 +61,9 @@ def test_a_withdrawal_has_three_ledger_lines(bank):
     lines = bank.rows("SELECT line_no, account_id, amount FROM ledger_entries "
                       "WHERE transfer_id = %s ORDER BY line_no", (t,))
     assert [(r["line_no"], r["account_id"], r["amount"]) for r in lines] == [
-        (1, a, D("-2010.00")),                        # DEBIT: amount plus fee
+        (1, a, D("-2002.00")),                        # DEBIT: amount plus fee
         (2, bank.system_account, D("2000.00")),       # CREDIT: the outside bank
-        (3, bank.fees_account, D("10.00")),           # CREDIT: the fee
+        (3, bank.fees_account, D("2.00")),            # CREDIT: the fee
     ]
 
 
@@ -74,8 +78,8 @@ def test_payments_and_deposits_have_no_fee(bank):
 def test_withdrawal_needs_the_amount_plus_the_fee(bank):
     _, a = bank.customer("Aarav", deposit=1000)
     msg = raises(5006, bank.withdraw, a, 1000)
-    assert msg == "Insufficient funds for the amount plus the Rs 5.00 fee"
-    bank.withdraw(a, 995)
+    assert msg == "Insufficient funds for the amount plus the Rs 1.00 fee"
+    bank.withdraw(a, 999)                        # Rs 999 plus a Rs 1.00 fee
     assert bank.balance(a) == 0
 
 
@@ -231,7 +235,7 @@ def test_reversal_refused_when_the_receiver_spent_the_money(bank, staff):
     bank.withdraw(b, 3500)                                      # the mule cashes out
     req = bank.request(staff["analyst1"], "REVERSE_TRANSFER", payment)
     msg = raises(5046, bank.decide, req, staff["analyst2"])
-    assert msg == "The receiving wallet holds only Rs 482.50, not enough to reverse Rs 4,000.00"
+    assert msg == "The receiving wallet holds only Rs 496.50, not enough to reverse Rs 4,000.00"
     assert bank.approval(req)["status"] == "PENDING"            # rolled back; can still be rejected
     bank.decide(req, staff["analyst2"], "REJECT", note="Funds gone; refer to the bank")
     assert bank.approval(req)["status"] == "REJECTED"
@@ -330,14 +334,14 @@ def test_policy_change_needs_an_admin_to_approve(bank, staff):
     log = bank.rows("SELECT record_id, column_name, old_value, new_value, actor_user_id "
                     "FROM audit_log WHERE table_name = 'policies'")
     assert [(r["record_id"], r["column_name"], r["old_value"], r["new_value"], r["actor_user_id"])
-            for r in log] == [(fee_min, "policy_value", "5.00", "10.00", staff["admin1"])]
+            for r in log] == [(fee_min, "policy_value", "0.00", "10.00", staff["admin1"])]
 
 
 def test_policy_change_cannot_put_the_minimum_fee_above_the_maximum(bank, staff):
     fee_min = bank.scalar("SELECT policy_id FROM policies WHERE policy_code = 'WITHDRAWAL_FEE_MIN'")
     req = bank.request(staff["analyst1"], "UPDATE_POLICY", fee_min, None, "30")
     raises(5048, bank.decide, req, staff["admin1"])
-    assert bank.scalar("SELECT policy_value FROM policies WHERE policy_id = %s", (fee_min,)) == D("5.00")
+    assert bank.scalar("SELECT policy_value FROM policies WHERE policy_id = %s", (fee_min,)) == D("0.00")
 
 
 def test_role_change_needs_an_admin_and_not_yourself(bank, staff):

@@ -18,7 +18,7 @@ def entry_rows(html):
 
 def test_priya_sees_her_balance_and_wallet_number(client):
     html = dashboard_for(client, "priya@example.com")
-    assert "₹5,645.00" in html                  # worked out from db/seed.sql
+    assert "₹5,649.00" in html                  # worked out from db/seed.sql
     assert "5830461279" in html
 
 
@@ -38,8 +38,8 @@ def test_recent_activity_shows_the_newest_ten_entries(client):
 def test_a_withdrawal_shows_the_fee_inside_the_debit(client):
     rows = entry_rows(dashboard_for(client, "priya@example.com"))
     atm = next(row for row in rows if "ATM cash" in row)
-    assert "To your bank" in atm and "fee ₹5.00" in atm
-    assert 'class="num debit">-₹1,005.00' in atm
+    assert "To your bank" in atm and "fee ₹1.00" in atm
+    assert 'class="num debit">-₹1,001.00' in atm
 
 
 def test_credits_and_debits_are_marked(client):

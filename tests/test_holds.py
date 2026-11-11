@@ -34,7 +34,7 @@ def review(bank, transfer_id, analyst, decision="FALSE_ALARM"):
 
 def held_withdrawal(bank):
     """Rs 9,500 of Rs 10,000 to the bank: BALANCE_DRAIN, HIGH, so it is held.
-    The fee is Rs 25 (0.5% capped)."""
+    The fee is Rs 9.50 (0.1%)."""
     _, a = bank.customer("Aarav", deposit=10000)
     transfer_id, result = bank.withdraw(a, 9500)
     return a, transfer_id, result
@@ -82,11 +82,11 @@ def test_held_money_is_reserved(bank):
     a, _, _ = held_withdrawal(bank)
     _, b = bank.customer("Priya")
     with pytest.raises(mysql.connector.Error) as e:
-        bank.transfer(a, b, 600)                          # only Rs 475 is free
+        bank.transfer(a, b, 600)                          # only Rs 490.50 is free
     assert errno_of(e) == 5006
-    assert e.value.msg == "Insufficient funds (Rs 9,525.00 is on hold)"
-    assert bank.transfer(a, b, 475)[1] == "CREATED"
-    assert bank.balance(a) == D("9525.00")
+    assert e.value.msg == "Insufficient funds (Rs 9,509.50 is on hold)"
+    assert bank.transfer(a, b, D("490.50"))[1] == "CREATED"
+    assert bank.balance(a) == D("9509.50")
     assert set(bank.verify().values()) == {"PASS"}
 
 
@@ -108,8 +108,8 @@ def test_a_false_alarm_releases_the_payment(bank):
     review(bank, withdrawal, analyst, "FALSE_ALARM")
     assert lines(bank, withdrawal) == 3                   # debit, credit and the fee
     assert status(bank, withdrawal) == "COMPLETED"
-    assert bank.balance(a) == D("475.00")
-    assert bank.balance(bank.fees_account) == D("25.00")
+    assert bank.balance(a) == D("490.50")
+    assert bank.balance(bank.fees_account) == D("9.50")
     assert bank.status(a) == "ACTIVE"
     assert set(bank.verify().values()) == {"PASS"}
 
@@ -188,11 +188,11 @@ def test_a_reversal_leaves_the_receivers_held_money_alone(bank):
     _, a = bank.customer("Aarav", deposit=1000)
     _, b = bank.customer("Priya", deposit=9000)
     payment = bank.transfer(a, b, 500)[0]                 # Priya now has Rs 9,500
-    assert bank.withdraw(b, 9000)[1] == "HELD"            # Rs 9,025 of it is held
+    assert bank.withdraw(b, 9000)[1] == "HELD"            # Rs 9,009 of it is held
     with pytest.raises(mysql.connector.Error) as e:
         bank.decide(bank.request(analyst, "REVERSE_TRANSFER", payment), checker)
     assert errno_of(e) == 5046
-    assert e.value.msg == ("The receiving wallet holds only Rs 475.00 after Rs 9,025.00 on hold, "
+    assert e.value.msg == ("The receiving wallet holds only Rs 491.00 after Rs 9,009.00 on hold, "
                            "not enough to reverse Rs 500.00")
 
 
@@ -203,10 +203,10 @@ def test_balance_drain_uses_the_available_balance(bank):
     a, _, _, _ = held_payment(bank)                       # Rs 10,000 of Rs 50,000 held
     bank.withdraw(a, 18000)                               # 45% of the Rs 40,000 available
     assert bank.alerts("BALANCE_DRAIN") == []
-    withdrawal, result = bank.withdraw(a, 20000)          # 91% of the Rs 21,975 still free
+    withdrawal, result = bank.withdraw(a, 20000)          # 91% of the Rs 21,982 still free
     assert result == "HELD"
     assert bank.alerts("BALANCE_DRAIN")[0]["details"] == \
-        "Takes 91% of the available balance of Rs 21,975.00"
+        "Takes 91% of the available balance of Rs 21,982.00"
 
 
 def test_a_rejected_payment_does_not_make_the_recipient_known(bank):

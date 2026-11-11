@@ -39,7 +39,7 @@ def meera(client):
 def test_the_policies_page_shows_values_with_units(meera):
     page = text_of(meera.get("/admin/policies"))
     assert "DEFAULT_PER_TRANSFER_LIMIT" in page and "₹25,000.00" in page
-    assert "WITHDRAWAL_FEE_PERCENT" in page and "0.5%" in page
+    assert "WITHDRAWAL_FEE_PERCENT" in page and "0.1%" in page
     assert "LIMIT_RAISE_DELAY_HOURS" in page and "24 hours" in page
 
 
@@ -71,7 +71,6 @@ def test_an_approved_fee_change_reaches_the_withdraw_preview(meera, root_conn):
     (3, "1.5", "Enter whole hours."),
     (1, "0", "A default limit must be above zero"),
     (FEE_MIN, "30", "be above the maximum fee (₹25.00)."),
-    (FEE_MAX, "4", "be below the minimum fee (₹5.00)."),
     (5, "abc", "Enter a number with at most 2 decimals."),
     (5, "5000", "That is already the value."),
 ])
@@ -79,6 +78,15 @@ def test_an_invalid_policy_value_files_nothing(meera, root_conn, policy_id, valu
     response = request_policy(meera, policy_id, value)
     assert response.status_code == 400
     assert message in response.text
+    assert scalar(root_conn, "SELECT COUNT(*) FROM approval_requests") == 2
+
+
+def test_the_maximum_fee_cannot_go_below_the_minimum(meera, root_conn):
+    # the default minimum is ₹0.00, so give it one first (directly: this is set-up)
+    root_conn.cursor().execute("UPDATE policies SET policy_value = 5 WHERE policy_id = %s", (FEE_MIN,))
+    response = request_policy(meera, FEE_MAX, "4")
+    assert response.status_code == 400
+    assert "be below the minimum fee (₹5.00)." in response.text
     assert scalar(root_conn, "SELECT COUNT(*) FROM approval_requests") == 2
 
 

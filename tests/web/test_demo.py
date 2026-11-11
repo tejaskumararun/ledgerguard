@@ -28,11 +28,11 @@ def post(client, path, form_page, **data):
 def test_the_demonstration_runs_end_to_end(client, root_conn):
     c = client
 
-    # 1. Priya: the dashboard with her limits, the statement with the ₹5 ATM fee
+    # 1. Priya: the dashboard with her limits, the statement with the ₹1 ATM fee
     login(c, "priya@example.com")
     dashboard = text_of(c.get("/dashboard"))
-    assert "₹5,645.00" in dashboard and "₹25,000.00 default" in dashboard
-    assert "fee ₹5.00" in text_of(c.get("/statement"))
+    assert "₹5,649.00" in dashboard and "₹25,000.00 default" in dashboard
+    assert "fee ₹1.00" in text_of(c.get("/statement"))
 
     # 2. Send ₹100 to Rohan and double-click Send: one transfer, one receipt
     form = c.get("/send")
@@ -67,7 +67,7 @@ def test_the_demonstration_runs_end_to_end(client, root_conn):
     post(c, f"/analyst/alerts/{drain}/review", f"/analyst/alerts/{drain}", decision="CONFIRMED_FRAUD")
     assert scalar(root_conn, "SELECT balance FROM accounts WHERE account_id = %s", (AARAV,)) == 19900
     post(c, f"/analyst/alerts/{new_payee}/review", f"/analyst/alerts/{new_payee}", decision="FALSE_ALARM")
-    assert scalar(root_conn, "SELECT balance FROM accounts WHERE account_id = %s", (KABIR,)) == 15975
+    assert scalar(root_conn, "SELECT balance FROM accounts WHERE account_id = %s", (KABIR,)) == 15994
     withdrawal = scalar(root_conn, "SELECT transfer_id FROM transfers WHERE idempotency_key = 'seed-drain-1'")
     switch(c, "aarav@example.com")
     assert "Stopped: our team did not allow this payment." in text_of(c.get(f"/transfers/{withdrawal}"))

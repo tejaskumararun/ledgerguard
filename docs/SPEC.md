@@ -346,7 +346,7 @@ Keep every test green before each commit.
 
 Reload the database first: `schema.sql`, then `seed.sql`, then `app_user.sql`. For step 10, also load `db/extended/money_trail.sql` and run the GRANT line from its header, after `app_user.sql`, because that script rebuilds the role.
 
-1. Log in as `priya@example.com`: the dashboard with her limits, then the statement with its running balance and the ₹5 fee on her ₹1,000 ATM withdrawal.
+1. Log in as `priya@example.com`: the dashboard with her limits, then the statement with its running balance and the ₹1 fee on her ₹1,000 ATM withdrawal.
 2. Send ₹100 to Rohan and double-click Send: one transfer, one receipt.
 3. Spending controls. As `rohan@`, send ₹2,500 to Priya: "Above your per-transfer limit of ₹2,000.00", a limit he set himself. As `kabir@`, send ₹6,000 to Rohan (6194827305), whom he has never paid: the ₹5,000 new-payee cap refuses it. As `ananya@`, the dashboard shows her daily-limit raise to ₹1,00,000 still pending, and her ₹12,000 to Kabir on hold: ₹34,900 of her ₹46,900 is available.
 4. Log in as `analyst@` (Vikram): six open alerts, one per rule plus Rohan's spike, each with its reason; four are on payments marked "on hold". Confirm fraud on Aarav's balance-drain alert: his ₹18,500 withdrawal is stopped (his ₹19,900 stays) and his wallet freezes. Mark Ananya's new-payee alert a false alarm: her ₹12,000 is released to Kabir. As `aarav@`, the receipt says "Stopped", and paying fails: "Your wallet is frozen."

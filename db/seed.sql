@@ -11,7 +11,7 @@
 --   AMOUNT_SPIKE     Priya paid Kabir Rs 9,000; she usually sends about Rs 500
 --   NEW_PAYEE_LARGE  Ananya paid Kabir Rs 12,000, her first payment to him: ON HOLD
 --   BALANCE_DRAIN    Aarav tried to withdraw Rs 18,500 of his Rs 19,900 (plus a
---                    Rs 25 fee): ON HOLD
+--                    Rs 18.50 fee): ON HOLD
 --   REPEATED_ALERTS  Rohan, already flagged for velocity, paid Aarav Rs 2,000,
 --                    ten times his usual (AMOUNT_SPIKE too): ON HOLD
 -- HIGH alerts hold the payment: no money moves until an analyst decides, and
@@ -89,7 +89,7 @@ CALL sp_set_limit(5, 7, 'PER_TRANSFER', 2000.00, @effective_from);   -- Rohan lo
 SET TIMESTAMP = UNIX_TIMESTAMP(@real_now - INTERVAL 8 DAY);
 CALL sp_transfer('seed-p06', 4, 5,  350.00, NULL,              @t, @r);
 SET TIMESTAMP = UNIX_TIMESTAMP(@real_now - INTERVAL 7 DAY);
-CALL sp_transfer('seed-w01', 4, 1, 1000.00, 'ATM cash',        @t, @r);   -- withdrawal: Rs 5 fee
+CALL sp_transfer('seed-w01', 4, 1, 1000.00, 'ATM cash',        @t, @r);   -- withdrawal: Rs 1 fee
 SET TIMESTAMP = UNIX_TIMESTAMP(@real_now - INTERVAL 6 DAY);
 CALL sp_transfer('seed-p07', 4, 6,  450.00, 'Concert split',   @t, @r);
 SET TIMESTAMP = UNIX_TIMESTAMP(@real_now - INTERVAL 5 DAY);
@@ -131,7 +131,7 @@ CALL sp_transfer('seed-spike-1', 4, 7, 9000.00, 'Laptop', @t, @r);
 SET TIMESTAMP = UNIX_TIMESTAMP(@real_now - INTERVAL 20 MINUTE);
 CALL sp_transfer('seed-newpayee-1', 6, 7, 12000.00, 'Consulting fee', @t, @r);
 
--- BALANCE_DRAIN: Aarav withdraws Rs 18,500 to the bank (Rs 25 fee)
+-- BALANCE_DRAIN: Aarav withdraws Rs 18,500 to the bank (Rs 18.50 fee)
 SET TIMESTAMP = UNIX_TIMESTAMP(@real_now - INTERVAL 10 MINUTE);
 CALL sp_transfer('seed-drain-1', 3, 1, 18500.00, 'Withdrawal to bank', @t, @r);
 

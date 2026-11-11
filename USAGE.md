@@ -183,7 +183,7 @@ After logging in, customers land on their **dashboard**, analysts on the **alert
 | --- | --- | --- |
 | Dashboard | after login | Available balance, wallet number, any payments on hold, both spending limits (and any raise waiting to apply), the last 10 entries. Click a date to open its receipt |
 | Add money | **Add money** | Move money in "from your bank". No limits apply |
-| Withdraw | **Withdraw** | Enter an amount, press **Review** to see the fee (0.5%, at least ₹5, at most ₹25) and the total, then **Confirm** |
+| Withdraw | **Withdraw** | Enter an amount, press **Review** to see the fee (0.1% of the amount, at most ₹25) and the total, then **Confirm** |
 | Send | **Send** | Pay a wallet by number or pick a saved payee; add a note (up to 140 characters) |
 | Payees | **Payees** | Save wallets with a nickname, pay them with one click, remove them |
 | Limits | **Limits** | Change your per-transfer or daily limit. Lowering applies at once; raising waits 24 hours |

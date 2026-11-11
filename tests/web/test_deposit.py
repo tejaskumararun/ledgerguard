@@ -7,7 +7,7 @@ import pytest
 from tests.web.helpers import csrf_from, login, request_key_from, scalar
 
 PRIYA = 4                              # account_id of Priya's wallet in db/seed.sql
-PRIYA_BALANCE = Decimal("5645.00")
+PRIYA_BALANCE = Decimal("5649.00")
 
 
 def balance(conn, account_id=PRIYA):

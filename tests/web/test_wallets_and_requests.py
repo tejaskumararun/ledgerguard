@@ -45,7 +45,7 @@ def test_the_wallet_page_shows_owner_balance_alerts_and_entries(vikram):
     page = vikram.get(f"/analyst/accounts/{AARAV}").text
     assert "Wallet 4721093856" in page and "Aarav Sharma" in page
     assert "₹19,900.00" in page                         # his withdrawal is on hold, not taken
-    assert "On hold for review:" in page and "₹18,525.00" in page
+    assert "On hold for review:" in page and "₹18,518.50" in page
     assert "Balance drain" in page and "Freeze wallet now" in page
     assert page.count('<tr class="entry">') == 7
 

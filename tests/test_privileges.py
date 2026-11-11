@@ -4,6 +4,8 @@ approvals directly.
 
 Run:  pytest tests/test_privileges.py -v   (MySQL only: the script uses roles)
 """
+from decimal import Decimal
+
 import mysql.connector
 import pytest
 
@@ -31,7 +33,7 @@ def test_app_login_can_move_money_through_the_procedure(bank, app_bank):
     app_bank.deposit(a, 1000)
     app_bank.transfer(a, b, 250)
     app_bank.withdraw(a, 100)
-    assert app_bank.balance(a) == 645            # 1000 - 250 - 100 - Rs 5 fee
+    assert app_bank.balance(a) == Decimal("649.90")   # 1000 - 250 - 100 - Rs 0.10 fee
     assert set(app_bank.verify().values()) == {"PASS"}
 
 

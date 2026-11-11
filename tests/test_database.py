@@ -41,12 +41,12 @@ def test_deposit_payment_withdrawal_keep_books_balanced(bank):
     _, a = bank.customer("Aarav", deposit=5000)
     _, b = bank.customer("Priya")
     bank.transfer(a, b, 1200)
-    bank.withdraw(b, 200)                                         # plus the Rs 5 minimum fee
+    bank.withdraw(b, 200)                                         # plus a 0.1% fee: Rs 0.20
 
     assert bank.balance(a) == D("3800.00")
-    assert bank.balance(b) == D("995.00")
+    assert bank.balance(b) == D("999.80")
     assert bank.balance(bank.system_account) == D("-4800.00")   # money that came in from outside
-    assert bank.balance(bank.fees_account) == D("5.00")
+    assert bank.balance(bank.fees_account) == D("0.20")
     assert bank.scalar("SELECT SUM(amount) FROM ledger_entries") == 0
     assert bank.scalar("SELECT COUNT(*) FROM ledger_entries") == 7  # 2 + 2 + 3 lines
     assert set(bank.verify().values()) == {"PASS"}

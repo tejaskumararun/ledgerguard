@@ -61,29 +61,29 @@ def test_the_receiver_cannot_see_a_payment_on_hold(client, root_conn):
     release(root_conn, "NEW_PAYEE_LARGE")             # a false alarm: the money moves
     assert client.get(f"/transfers/{payment}").status_code == 200
     assert "From Ananya Iyer" in text_of(client.get("/dashboard"))
-    assert balance(root_conn, KABIR) == Decimal("15975.00")
+    assert balance(root_conn, KABIR) == Decimal("15994.00")
 
 
 def test_a_withdrawal_that_trips_a_high_rule_is_held(client, root_conn):
-    login(client, "priya@example.com")                # ₹5,100 of her ₹5,645: a balance drain
+    login(client, "priya@example.com")                # ₹5,100 of her ₹5,649: a balance drain
     response = withdraw(client, "5100")
     assert response.status_code == 303
     receipt = text_of(client.get(response.headers["location"]))
     assert "This payment is on hold while our team checks it." in receipt     # the flash
     assert "On hold: our team is checking this payment." in receipt
-    assert "Total reserved ₹5,125.00" in receipt
-    assert balance(root_conn, PRIYA) == Decimal("5645.00")                    # nothing moved
-    assert "₹520.00 Available." in text_of(client.get("/dashboard"))
+    assert "Total reserved ₹5,105.10" in receipt
+    assert balance(root_conn, PRIYA) == Decimal("5649.00")                    # nothing moved
+    assert "₹543.90 Available." in text_of(client.get("/dashboard"))
 
 
 def test_money_on_hold_cannot_be_spent_again(client):
-    login(client, "aarav@example.com")                # ₹1,375 of his ₹19,900 is free
+    login(client, "aarav@example.com")                # ₹1,381.50 of his ₹19,900 is free
     page = client.get("/send")
     response = client.post("/send", data={"account_no": PRIYA_NO, "amount": "1400", "note": "",
                                           "request_key": request_key_from(page),
                                           "csrf_token": csrf_from(page)})
     assert response.status_code == 409
-    assert "Insufficient funds (₹18,525.00 is on hold)" in response.text
+    assert "Insufficient funds (₹18,518.50 is on hold)" in response.text
 
 
 def test_a_stopped_payment_says_so_and_frees_the_money(client, root_conn):

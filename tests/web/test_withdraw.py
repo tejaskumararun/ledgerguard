@@ -6,7 +6,7 @@ import pytest
 from tests.web.helpers import csrf_from, login, request_key_from, scalar
 
 PRIYA, FEES = 4, 2                     # account ids in db/seed.sql and db/schema.sql
-PRIYA_BALANCE = Decimal("5645.00")
+PRIYA_BALANCE = Decimal("5649.00")
 
 
 def balance(conn, account_id=PRIYA):
@@ -39,14 +39,14 @@ def priya(client):
 
 def test_the_form_shows_the_balance_and_the_fee_rule(priya):
     page = priya.get("/withdraw").text
-    assert "Available: ₹5,645.00" in page
-    assert "0.5% of the amount" in page and "₹5.00" in page and "₹25.00" in page
+    assert "Available: ₹5,649.00" in page
+    assert "0.1% of the amount" in page and "at least ₹0.00" in page and "at most ₹25.00" in page
 
 
 @pytest.mark.parametrize("amount, fee, total", [
-    ("1000", "₹5.00", "₹1,005.00"),
-    ("2000", "₹10.00", "₹2,010.00"),
-    ("5000", "₹25.00", "₹5,025.00"),
+    ("1000", "₹1.00", "₹1,001.00"),
+    ("2000", "₹2.00", "₹2,002.00"),
+    ("4", "₹0.00", "₹4.00"),                # 0.1% rounds to nothing
 ])
 def test_review_shows_the_fee_and_total_and_moves_nothing(priya, root_conn, amount, fee, total):
     page, _, _ = review(priya, amount)
@@ -60,14 +60,14 @@ def test_confirming_moves_the_amount_plus_the_fee(priya, root_conn):
     fees_before = balance(root_conn, FEES)
     response = withdraw(priya, "1000")
     assert response.status_code == 303
-    assert balance(root_conn) == PRIYA_BALANCE - Decimal("1005.00")
-    assert balance(root_conn, FEES) == fees_before + 5              # the third ledger line
+    assert balance(root_conn) == PRIYA_BALANCE - Decimal("1001.00")
+    assert balance(root_conn, FEES) == fees_before + 1              # the third ledger line
 
     receipt = priya.get(response.headers["location"]).text
-    assert "Withdrawal to bank" in receipt and "-₹1,005.00" in receipt
+    assert "Withdrawal to bank" in receipt and "-₹1,001.00" in receipt
 
 
-@pytest.mark.parametrize("amount, fee", [("1001", "5.01"), ("1000.99", "5.00"), ("3001", "15.01")])
+@pytest.mark.parametrize("amount, fee", [("1005", "1.01"), ("1004.99", "1.00"), ("3015", "3.02")])
 def test_the_preview_matches_the_fee_the_database_charges(priya, root_conn, amount, fee):
     page, csrf, key = review(priya, amount)
     assert f"₹{fee}" in page.text
@@ -80,15 +80,15 @@ def test_a_double_click_on_confirm_pays_once(priya, root_conn):
     _, csrf, key = review(priya, "1000")
     first, second = confirm(priya, "1000", csrf, key), confirm(priya, "1000", csrf, key)
     assert first.headers["location"] == second.headers["location"]
-    assert balance(root_conn) == PRIYA_BALANCE - Decimal("1005.00")
+    assert balance(root_conn) == PRIYA_BALANCE - Decimal("1001.00")
 
 
 def test_not_enough_for_the_amount_plus_the_fee(client, root_conn):
-    login(client, "kabir@example.com")          # ₹3,975.00; the fee on that is ₹19.88
-    response = withdraw(client, "3975")
+    login(client, "kabir@example.com")          # ₹3,994.00; the fee on that is ₹3.99
+    response = withdraw(client, "3994")
     assert response.status_code == 409
-    assert "Insufficient funds for the amount plus the ₹19.88 fee" in response.text
-    assert balance(root_conn, 7) == Decimal("3975.00")
+    assert "Insufficient funds for the amount plus the ₹3.99 fee" in response.text
+    assert balance(root_conn, 7) == Decimal("3994.00")
 
 
 def test_withdrawals_obey_the_per_transfer_limit(client):
