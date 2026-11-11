@@ -1,4 +1,3 @@
-# Pinned 30 September 2026 (latest on PyPI that day). Check again before upgrading.
 fastapi==0.142.2
 uvicorn[standard]==0.54.0
 jinja2==3.1.6
@@ -7,10 +6,3 @@ itsdangerous==2.2.0
 mysql-connector-python==26.7.0
 pwdlib[argon2]==0.3.1
 python-dotenv==1.2.3
-
-# tests
-pytest==9.1.1
-httpx2==2.13.1                  # Starlette's TestClient; replaces httpx (deprecated there)
-
-# the race demonstration's chart (scripts/race_test.py -> docs/race-result.png)
-matplotlib==3.11.2

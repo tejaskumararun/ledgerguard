@@ -3,50 +3,28 @@
 {% block main_class %}wide{% endblock %}
 {% block content %}
 <h1>Fraud rules</h1>
-<p class="muted">Rules flag a completed transfer for review; they never block it. A change is a
-  request for one setting, and applies only when a different analyst or admin approves it.</p>
-
-{% for rule in rules %}
-  {% set mine = form.rule_id == rule.rule_id %}
-  <section class="request" id="rule-{{ rule.rule_code }}">
-    <h2>{{ rule.rule_name }} <span class="sev-{{ rule.severity }}">{{ rule.severity }}</span>
-      {% if not rule.is_active %}<span class="role">off</span>{% endif %}</h2>
-    <p class="muted">{{ rule.description }}</p>
-    <table class="settings">
-      {% for f in rule.fields if f not in ("severity", "is_active") %}
-        <tr><th>{{ labels[f] }}</th><td class="num">
-          {% if f == "amount_threshold" %}{{ rule[f] | inr }}{% else %}{{ rule[f] }}{% endif %}</td></tr>
-      {% endfor %}
-    </table>
-
-    {% for p in rule.pending %}
-      <p>Waiting: {{ labels[p.field_name] }} &rarr; <strong>{{ p.new_value }}</strong>,
-        requested by {{ p.requested_by_name }} (<a href="/approvals">#{{ p.approval_id }}</a>)</p>
-    {% endfor %}
-
-    <details {% if mine %}open{% endif %}>
-      <summary>Request a change</summary>
-      <form method="post" action="/analyst/rules" class="stack" novalidate>
-        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-        <input type="hidden" name="rule_id" value="{{ rule.rule_id }}">
-        <label for="field-{{ rule.rule_id }}">Setting</label>
-        <select id="field-{{ rule.rule_id }}" name="field">
-          {% for f in rule.fields %}
-            <option value="{{ f }}" {% if mine and form.field == f %}selected{% endif %}>{{ labels[f] }}</option>
-          {% endfor %}
-        </select>
-        <label for="value-{{ rule.rule_id }}">New value
-          <span class="muted">(severity: LOW, MEDIUM or HIGH; active: 1 or 0)</span></label>
-        <input id="value-{{ rule.rule_id }}" name="new_value" autocomplete="off"
-               value="{{ form.new_value if mine else '' }}">
-        {% if mine and errors.new_value %}<p class="field-error">{{ errors.new_value }}</p>{% endif %}
-        <label for="reason-{{ rule.rule_id }}">Reason</label>
-        <input id="reason-{{ rule.rule_id }}" name="reason" maxlength="255" autocomplete="off"
-               value="{{ form.reason if mine else '' }}">
-        {% if mine and errors.reason %}<p class="field-error">{{ errors.reason }}</p>{% endif %}
-        <button type="submit">Request change</button>
-      </form>
-    </details>
-  </section>
-{% endfor %}
+<p class="muted">A trigger checks every new transfer against these rules and raises an alert.</p>
+<table>
+  <thead>
+    <tr><th>Rule</th><th>Severity</th><th class="num">Amount</th><th class="num">Count</th>
+        <th class="num">Window (min)</th><th>Status</th><th></th></tr>
+  </thead>
+  <tbody>
+  {% for r in rules %}
+    <tr>
+      <td>{{ r.rule_name }}<br><span class="muted">{{ r.description }}</span></td>
+      <td class="sev-{{ r.severity }}">{{ r.severity }}</td>
+      <td class="num">{{ r.amount_threshold | inr }}</td>
+      <td class="num">{{ r.count_threshold or "" }}</td>
+      <td class="num">{{ r.window_minutes or "" }}</td>
+      <td>{{ "on" if r.is_active else "off" }}</td>
+      <td>
+        <form method="post" action="/analyst/rules/{{ r.rule_id }}/toggle" class="inline">
+          <button type="submit" class="link">{{ "Turn off" if r.is_active else "Turn on" }}</button>
+        </form>
+      </td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
 {% endblock %}

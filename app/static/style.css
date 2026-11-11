@@ -1,19 +1,17 @@
-/* LedgerGuard: one small local stylesheet, no external fonts or CDNs.
-   Every colour is a variable, so dark mode only redefines the variables. */
 :root {
   --bg: #f2f4f8;
   --surface: #ffffff;
-  --surface-2: #f7f9fc;          /* table headers, hovered rows */
+  --surface-2: #f7f9fc;
   --text: #172033;
   --muted: #5b6779;
   --border: #e0e5ed;
   --accent: #1f5fbf;
   --accent-hover: #184c99;
-  --on-accent: #ffffff;          /* text on an accent button */
-  --nav: #0f1f3d;                /* the navy top bar */
+  --on-accent: #ffffff;
+  --nav: #0f1f3d;
   --nav-text: #e8eef9;
   --nav-muted: #a3b3cf;
-  --hero-from: #13305e;          /* the balance card gradient */
+  --hero-from: #13305e;
   --hero-to: #1f5fbf;
   --debit: #b42318;
   --credit: #137333;
@@ -24,33 +22,6 @@
   --radius: 12px;
   --shadow: 0 1px 2px rgba(16, 24, 40, .06), 0 1px 3px rgba(16, 24, 40, .08);
   --focus: 0 0 0 3px rgba(31, 95, 191, .35);
-  color-scheme: light;
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --bg: #0c1220;
-    --surface: #151d2d;
-    --surface-2: #1b2538;
-    --text: #e6ebf3;
-    --muted: #9aa7bb;
-    --border: #28344a;
-    --accent: #7aa7ff;
-    --accent-hover: #9dbdff;
-    --on-accent: #0b1530;
-    --nav: #080d18;
-    --hero-from: #142a52;
-    --hero-to: #1d4f9e;
-    --debit: #ff8f85;
-    --credit: #63d48f;
-    --warning: #f0c35a;
-    --error-bg: #3a1c1c;
-    --success-bg: #12301f;
-    --warning-bg: #352a10;
-    --shadow: 0 1px 2px rgba(0, 0, 0, .4);
-    --focus: 0 0 0 3px rgba(122, 167, 255, .45);
-    color-scheme: dark;
-  }
 }
 
 * { box-sizing: border-box; }
@@ -67,7 +38,7 @@ a { color: var(--accent); text-decoration: none; }
 a:hover { text-decoration: underline; }
 :focus-visible { outline: none; box-shadow: var(--focus); border-radius: 6px; }
 
-/* ---------- Top bar and navigation ---------- */
+/* Top bar and navigation */
 .topbar {
   display: flex;
   align-items: center;
@@ -103,7 +74,6 @@ a:hover { text-decoration: underline; }
 .topbar button.link { color: var(--nav-text); text-decoration: none; opacity: .85; }
 .topbar button.link:hover { opacity: 1; text-decoration: underline; }
 
-/* Staff and customer tabs share one look; aria-current marks the open page */
 .staffnav, .custnav {
   display: flex;
   flex-wrap: wrap;
@@ -136,9 +106,9 @@ a:hover { text-decoration: underline; }
   text-align: center;
 }
 
-/* ---------- Page layout and type ---------- */
+/* Page layout and type */
 main { max-width: 760px; margin: 32px auto; padding: 0 16px; }
-main.wide { max-width: 1080px; }        /* staff tables */
+main.wide { max-width: 1080px; }
 main.auth { max-width: 420px; margin-top: 64px; }
 main.auth h1, main.auth > p { text-align: center; }
 main.auth > form.stack { max-width: none; }
@@ -147,7 +117,6 @@ h1 { font-size: 26px; font-weight: 700; letter-spacing: -.3px; margin: 0 0 16px;
 h2 { font-size: 17px; font-weight: 600; margin: 32px 0 10px; }
 .muted { color: var(--muted); }
 
-/* Top-level forms, tables and request boxes sit on white cards */
 main > form.stack, main > table, section.request, section.ticket {
   background: var(--surface);
   border: 1px solid var(--border);
@@ -156,7 +125,7 @@ main > form.stack, main > table, section.request, section.ticket {
 }
 main > form.stack { padding: 20px 24px 24px; margin-bottom: 16px; }
 
-/* ---------- Messages ---------- */
+/* Messages */
 .flash {
   padding: 10px 14px;
   border-radius: 8px;
@@ -168,7 +137,7 @@ main > form.stack { padding: 20px 24px 24px; margin-bottom: 16px; }
 .flash.warning { background: var(--warning-bg); color: var(--warning); }
 .banner { font-weight: 600; }
 
-/* ---------- Forms ---------- */
+/* Forms */
 form.stack { display: flex; flex-direction: column; gap: 6px; max-width: 420px; }
 form.stack button { margin-top: 14px; align-self: flex-start; }
 form.stack label { margin-top: 8px; font-weight: 500; font-size: 15px; }
@@ -223,11 +192,11 @@ details summary { cursor: pointer; color: var(--accent); margin: 8px 0; font-wei
 section.request { padding: 4px 20px 16px; margin-bottom: 16px; }
 section.request h2 { margin-top: 14px; }
 
-/* ---------- Tables ---------- */
+/* Tables */
 table { width: 100%; border-collapse: separate; border-spacing: 0; background: var(--surface); }
 main > table { overflow: hidden; margin-bottom: 8px; }
 th, td { padding: 10px 14px; border-bottom: 1px solid var(--border); text-align: left; vertical-align: top; }
-tbody > tr:last-child > * { border-bottom: 0; }   /* the card's edge is the last line */
+tbody > tr:last-child > * { border-bottom: 0; }
 thead th {
   background: var(--surface-2);
   color: var(--muted);
@@ -243,20 +212,9 @@ table.settings { width: auto; min-width: 320px; margin-bottom: 8px; }
 table.receipt th { width: 40%; font-weight: 500; color: var(--muted); }
 tr.flagged > td, tbody tr.flagged:hover > td { background: var(--error-bg); }
 
-/* ---------- Money colours and status pills ---------- */
+/* Money colours and status pills */
 .debit { color: var(--debit); }
 .credit { color: var(--credit); }
-.held { color: var(--warning); }
-td span.held {                 /* "on hold" under an amount in a table */
-  display: inline-block;
-  margin-top: 2px;
-  padding: 1px 8px;
-  border-radius: 999px;
-  background: var(--warning-bg);
-  font-size: 12px;
-  font-weight: 600;
-}
-/* severity reads as a coloured dot plus the word, never colour alone */
 .sev-HIGH, .sev-MEDIUM, .sev-LOW { font-weight: 600; white-space: nowrap; }
 .sev-HIGH { color: var(--debit); }
 .sev-MEDIUM { color: var(--warning); }
@@ -272,7 +230,7 @@ td span.held {                 /* "on hold" under an amount in a table */
 }
 h1 .sev-HIGH, h1 .sev-MEDIUM, h1 .sev-LOW { font-size: 14px; margin-left: 8px; }
 
-/* ---------- Dashboard ---------- */
+/* Dashboard */
 .balance {
   padding: 24px 28px;
   border-radius: 16px;
@@ -282,7 +240,6 @@ h1 .sev-HIGH, h1 .sev-MEDIUM, h1 .sev-LOW { font-size: 14px; margin-left: 8px; }
 }
 .balance p { margin: 0; }
 .balance .muted { color: rgba(255, 255, 255, .78); }
-.balance .held { color: #ffd77a; font-weight: 600; }
 .balance .amount {
   font-size: 40px; font-weight: 700; letter-spacing: -.5px;
   margin: 4px 0; font-variant-numeric: tabular-nums;
@@ -290,7 +247,7 @@ h1 .sev-HIGH, h1 .sev-MEDIUM, h1 .sev-LOW { font-size: 14px; margin-left: 8px; }
 
 .actions {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(92px, 1fr));   /* all seven fit one row */
+  grid-template-columns: repeat(auto-fit, minmax(92px, 1fr));
   gap: 8px;
   margin: 20px 0 8px;
 }
@@ -318,27 +275,27 @@ h1 .sev-HIGH, h1 .sev-MEDIUM, h1 .sev-LOW { font-size: 14px; margin-left: 8px; }
   background: var(--surface-2);
   color: var(--accent);
 }
-.actions a[href="/freeze"] svg { color: var(--debit); }   /* a safety action, not a money one */
+.actions a[href="/freeze"] svg { color: var(--debit); }
 
-/* ---------- Receipt ---------- */
+/* Receipt */
 section.ticket { padding: 24px 28px; margin-bottom: 16px; }
 section.ticket h1 { margin-bottom: 4px; }
 section.ticket table { background: none; }
 section.ticket th, section.ticket td { padding-left: 0; }
 .amount-line { font-size: 34px; font-weight: 700; margin: 0 0 16px; font-variant-numeric: tabular-nums; }
 
-/* ---------- Phones ---------- */
+/* Phones */
 @media (max-width: 640px) {
   .topbar { padding: 10px 16px; gap: 10px; }
   .who { font-size: 14px; }
-  .who .role { display: none; }                         /* the tabs already show the role */
+  .who .role { display: none; }
   .topbar button.link { white-space: nowrap; }
-  .staffnav, .custnav { flex-wrap: nowrap; overflow-x: auto; padding: 0 8px; }  /* tabs scroll */
+  .staffnav, .custnav { flex-wrap: nowrap; overflow-x: auto; padding: 0 8px; }
   .staffnav a, .custnav a { white-space: nowrap; }
-  .actions { grid-template-columns: repeat(4, 1fr); }   /* 4 + 3 tiles, none left alone */
+  .actions { grid-template-columns: repeat(4, 1fr); }
   .actions a { font-size: 13px; padding: 12px 4px 10px; }
   main { margin-top: 20px; }
-  main > table { display: block; overflow-x: auto; }   /* wide staff tables scroll sideways */
+  main > table { display: block; overflow-x: auto; }
   .balance .amount { font-size: 32px; }
   h1 { font-size: 22px; }
 }

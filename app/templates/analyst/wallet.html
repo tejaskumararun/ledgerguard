@@ -1,55 +1,28 @@
 {% extends "base.html" %}
-{% from "analyst/_forms.html" import request_form, freeze_form %}
 {% block title %}Wallet {{ account.account_no }}{% endblock %}
 {% block main_class %}wide{% endblock %}
 {% block content %}
-{% set status_labels = {"OPEN": "Open", "CONFIRMED_FRAUD": "Confirmed fraud", "FALSE_ALARM": "False alarm"} %}
-{% set here = "/analyst/accounts/" ~ account.account_id %}
 <h1>Wallet {{ account.account_no }}</h1>
-<p>{{ account.full_name }} · {{ account.email }} · {{ account.phone }}
-  {% if not account.is_active %}<span class="role">login disabled</span>{% endif %}</p>
+<p>{{ account.full_name }} · {{ account.email }} · {{ account.phone }}</p>
 <p class="amount-line">{{ account.balance | inr }}</p>
-{% if held %}
-  <p class="held">On hold for review:
-    {% for h in held %}<a href="/analyst/transfers/{{ h.transfer_id }}">{{ (h.amount + h.fee) | inr }}
-      to {{ h.to_name }}</a>{{ ", " if not loop.last }}{% endfor %}</p>
-{% endif %}
 
 {% if account.status == "FROZEN" %}
   <p class="flash error banner">This wallet is frozen.</p>
-  {% if pending_unfreeze %}
-    {% for p in pending_unfreeze %}
-      <p>Unfreeze requested by {{ p.requested_by_name }} on {{ p.requested_at | when }}
-        (<a href="/approvals">request #{{ p.approval_id }}</a>), waiting for a second person.</p>
-    {% endfor %}
+  {% if pending %}
+    <p>Unfreeze requested (<a href="/approvals">request #{{ pending.approval_id }}</a>), waiting for a second person.</p>
   {% else %}
     <h2>Request an unfreeze</h2>
-    {{ request_form(csrf_token, "UNFREEZE_WALLET", account.account_id, here, "Request unfreeze") }}
+    <form method="post" action="/analyst/accounts/{{ account.account_id }}/unfreeze" class="stack">
+      <label for="reason">Reason</label>
+      <input id="reason" name="reason" maxlength="255">
+      <button type="submit">Request unfreeze</button>
+    </form>
   {% endif %}
 {% else %}
-  <div>Active. {{ freeze_form(csrf_token, account.account_id, here) }}</div>
+  <form method="post" action="/analyst/accounts/{{ account.account_id }}/freeze">
+    Active. <button type="submit" class="danger">Freeze wallet</button>
+  </form>
 {% endif %}
-
-<h2>Limits</h2>
-<table>
-  {% for limit_type, label in [("PER_TRANSFER", "Per transfer"), ("DAILY", "Daily")] %}
-    {% set limit = limits[limit_type] %}
-    <tr><th>{{ label }}</th><td class="num">{{ limit.effective_amount | inr }}</td>
-      <td class="muted">{% if limit.pending_amount is not none %}raising to {{ limit.pending_amount | inr }}
-        from {{ limit.pending_from | when }}{% elif limit.is_default %}default{% else %}set by owner{% endif %}</td></tr>
-  {% endfor %}
-</table>
-
-<h2>Alerts</h2>
-{% if alerts %}
-<table>
-  {% for a in alerts %}
-    <tr><td><a href="/analyst/alerts/{{ a.alert_id }}">#{{ a.alert_id }}</a></td>
-      <td class="sev-{{ a.severity }}">{{ a.severity }}</td><td>{{ a.rule_name }}</td>
-      <td>{{ a.details | replace("Rs ", "₹") }}</td><td>{{ status_labels[a.status] }}</td></tr>
-  {% endfor %}
-</table>
-{% else %}<p class="muted">None.</p>{% endif %}
 
 <h2>Last 10 entries</h2>
 <table>

@@ -8,14 +8,9 @@
 
 <section class="balance">
   <p class="muted">Wallet {{ account.account_no }}</p>
-  <p class="amount">{{ account.available | inr }}</p>
-  {% if account.on_hold %}
-    <p class="muted">Available. Balance {{ account.balance | inr }}, of which
-      <span class="held">{{ account.on_hold | inr }}</span> is on hold.</p>
-  {% endif %}
+  <p class="amount">{{ account.balance | inr }}</p>
 </section>
 
-{# Inline SVG icons (paths only, no icon font or CDN), so the page works offline #}
 {% macro icon(d) %}<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
   stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{ d }}"/></svg>{% endmacro %}
 <nav class="actions">
@@ -28,43 +23,13 @@
   {% if account.status == "ACTIVE" %}<a href="/freeze">{{ icon("M12 2v20M2 12h20M5 5l14 14M19 5 5 19") }}Freeze my wallet</a>{% endif %}
 </nav>
 
-{% if account.held %}
-<h2>On hold for review</h2>
-<p class="muted">Our team is checking these payments. The money stays reserved in your
-  wallet and moves only if the check clears it.</p>
-<table>
-  <thead><tr><th>When</th><th>What</th><th class="num">Amount</th></tr></thead>
-  <tbody>
-  {% for h in account.held %}
-    <tr class="held-payment">
-      <td><a href="/transfers/{{ h.transfer_id }}">{{ h.created_at | when }}</a></td>
-      <td>
-        {% if h.transfer_type == "WITHDRAWAL" %}To your bank (fee {{ h.fee | inr }}){% else %}To {{ h.to_name }}{% endif %}
-        {% if h.note %}<span class="muted"> · {{ h.note }}</span>{% endif %}
-      </td>
-      <td class="num held">{{ (h.amount + h.fee) | inr }}</td>
-    </tr>
-  {% endfor %}
-  </tbody>
-</table>
-{% endif %}
-
 <h2>Spending limits</h2>
 <table>
   {% for limit_type, label in [("PER_TRANSFER", "Per transfer"), ("DAILY", "Daily (any 24 hours)")] %}
-    {% set limit = limits[limit_type] %}
     <tr>
       <th>{{ label }}</th>
-      <td class="num">{{ limit.effective_amount | inr }}</td>
-      <td class="muted">
-        {% if limit.pending_amount is not none %}
-          Raising to {{ limit.pending_amount | inr }} from {{ limit.pending_from | when }}
-        {% elif limit.is_default %}
-          default
-        {% else %}
-          set by you
-        {% endif %}
-      </td>
+      <td class="num">{{ limits[limit_type].amount | inr }}</td>
+      <td class="muted">{{ "default" if limits[limit_type].is_default else "set by you" }}</td>
     </tr>
   {% endfor %}
 </table>
@@ -79,8 +44,7 @@
       <td><a href="/transfers/{{ e.transfer_id }}">{{ e.created_at | when }}</a></td>
       <td>
         {% if e.transfer_type == "DEPOSIT" %}Added from your bank
-        {% elif e.transfer_type == "WITHDRAWAL" %}To your bank{% if e.fee %} (fee {{ e.fee | inr }}){% endif %}
-        {% elif e.transfer_type == "REVERSAL" %}Reversal {{ "to" if e.amount < 0 else "from" }} {{ e.counterparty }}
+        {% elif e.transfer_type == "WITHDRAWAL" %}To your bank
         {% else %}{{ "To" if e.amount < 0 else "From" }} {{ e.counterparty }}{% endif %}
         {% if e.note %}<span class="muted"> · {{ e.note }}</span>{% endif %}
       </td>

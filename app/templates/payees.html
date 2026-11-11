@@ -2,22 +2,19 @@
 {% block title %}Payees{% endblock %}
 {% block content %}
 <h1>Payees</h1>
-<p class="muted">A new payee can receive at most {{ cooling_cap | inr }} in their first
-  {{ cooling_hours }} hours, counted from when you save them or first pay them.</p>
 
 {% if payees %}
 <table>
   <thead><tr><th>Nickname</th><th>Name</th><th>Wallet</th><th></th></tr></thead>
   <tbody>
   {% for p in payees %}
-    <tr class="payee">
-      <td>{{ p.nickname }}{% if p.is_new %} <span class="role">new</span>{% endif %}</td>
+    <tr>
+      <td>{{ p.nickname }}</td>
       <td>{{ p.full_name }}{% if p.status == "FROZEN" %} <span class="muted">(frozen)</span>{% endif %}</td>
       <td>{{ p.account_no }}</td>
       <td class="num">
         <a href="/send?to={{ p.account_no }}">Pay</a>
         <form method="post" action="/payees/{{ p.payee_account_id }}/delete" class="inline">
-          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
           <button type="submit" class="link">Remove</button>
         </form>
       </td>
@@ -31,14 +28,11 @@
 
 <h2>Add a payee</h2>
 <form method="post" action="/payees" class="stack" novalidate>
-  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
   <label for="account_no">Wallet number</label>
-  <input id="account_no" name="account_no" value="{{ form.account_no if form else '' }}"
-         inputmode="numeric" autocomplete="off" required>
+  <input id="account_no" name="account_no" value="{{ form.account_no or '' }}" required>
   {% if errors.account_no %}<p class="field-error">{{ errors.account_no }}</p>{% endif %}
   <label for="nickname">Nickname</label>
-  <input id="nickname" name="nickname" value="{{ form.nickname if form else '' }}"
-         maxlength="50" autocomplete="off" required>
+  <input id="nickname" name="nickname" value="{{ form.nickname or '' }}" maxlength="50" required>
   {% if errors.nickname %}<p class="field-error">{{ errors.nickname }}</p>{% endif %}
   <button type="submit">Save payee</button>
 </form>

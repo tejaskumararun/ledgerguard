@@ -2,13 +2,10 @@
 {% block title %}Send money{% endblock %}
 {% block content %}
 <h1>Send money</h1>
-<p class="muted">Your limits: {{ limits.PER_TRANSFER.effective_amount | inr }} per transfer,
-  {{ limits.DAILY.effective_amount | inr }} in any 24 hours. A new recipient can get at most
-  {{ cooling_cap | inr }} in their first {{ cooling_hours }} hours.</p>
+<p class="muted">Your limits: {{ limits.PER_TRANSFER.amount | inr }} per transfer,
+  {{ limits.DAILY.amount | inr }} in any 24 hours.</p>
 {% if error %}<p class="flash error">{{ error }}</p>{% endif %}
 <form method="post" action="/send" class="stack" novalidate>
-  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-  {# One key per form: a double-click on Send pays once #}
   <input type="hidden" name="request_key" value="{{ request_key }}">
 
   {% if payees %}
@@ -17,24 +14,21 @@
     <option value="">Choose one, or type a wallet number below</option>
     {% for p in payees %}
       <option value="{{ p.account_no }}" {% if p.account_no == payee_no %}selected{% endif %}>
-        {{ p.nickname }} ({{ p.full_name }}){% if p.is_new %}, new{% endif %}</option>
+        {{ p.nickname }} ({{ p.full_name }})</option>
     {% endfor %}
   </select>
   {% endif %}
 
   <label for="account_no">Wallet number</label>
-  <input id="account_no" name="account_no" value="{{ account_no or '' }}" inputmode="numeric"
-         autocomplete="off">
-  {% if errors and errors.account_no %}<p class="field-error">{{ errors.account_no }}</p>{% endif %}
+  <input id="account_no" name="account_no" value="{{ account_no or '' }}">
+  {% if errors.account_no %}<p class="field-error">{{ errors.account_no }}</p>{% endif %}
 
   <label for="amount">Amount (₹)</label>
-  <input id="amount" name="amount" value="{{ amount or '' }}" inputmode="decimal"
-         autocomplete="off" required>
-  {% if errors and errors.amount %}<p class="field-error">{{ errors.amount }}</p>{% endif %}
+  <input id="amount" name="amount" value="{{ amount or '' }}" required>
+  {% if errors.amount %}<p class="field-error">{{ errors.amount }}</p>{% endif %}
 
   <label for="note">Note (optional)</label>
-  <input id="note" name="note" value="{{ note or '' }}" maxlength="140" autocomplete="off">
-  {% if errors and errors.note %}<p class="field-error">{{ errors.note }}</p>{% endif %}
+  <input id="note" name="note" value="{{ note or '' }}" maxlength="140">
 
   <button type="submit">Send</button>
 </form>

@@ -1,5 +1,4 @@
 {% extends "base.html" %}
-{% from "analyst/_forms.html" import request_form, freeze_form %}
 {% block title %}Alert #{{ alert.alert_id }}{% endblock %}
 {% block main_class %}wide{% endblock %}
 {% block content %}
@@ -11,54 +10,29 @@
 <p class="muted">{{ alert.rule_description }}. Raised {{ alert.created_at | when }}.</p>
 {% if error %}<p class="flash error">{{ error }}</p>{% endif %}
 
-<h2><a href="/analyst/transfers/{{ t.transfer_id }}">Transfer {{ t.transfer_id }}</a></h2>
-{% if t.status == "HELD" %}
-  <p class="flash warning banner">On hold: no money has moved. Confirming fraud stops this
-    payment for good; once every alert on it is a false alarm, it is released.</p>
-{% elif t.status == "REJECTED" %}
-  <p class="flash error banner">Stopped: fraud was confirmed, so this payment never went through.</p>
-{% endif %}
+<h2>Transfer {{ t.transfer_id }}</h2>
 <table class="receipt">
   <tr><th>Type</th><td>{{ t.transfer_type | lower | capitalize }}</td></tr>
   <tr><th>From</th><td>{{ t.from_name }} · {{ t.from_account_no }}</td></tr>
   <tr><th>To</th><td>{{ t.to_name }} · {{ t.to_account_no }}</td></tr>
-  <tr><th>Amount</th><td>{{ t.amount | inr }}{% if t.fee %} plus {{ t.fee | inr }} fee{% endif %}</td></tr>
+  <tr><th>Amount</th><td>{{ t.amount | inr }}</td></tr>
   <tr><th>When</th><td>{{ t.created_at | when }}</td></tr>
   {% if t.note %}<tr><th>Note</th><td>{{ t.note }}</td></tr>{% endif %}
 </table>
 
-{% set here = "/analyst/alerts/" ~ alert.alert_id %}
 <h2>Sender's wallet</h2>
-<div><a href="/analyst/accounts/{{ sender.account_id }}">{{ sender.full_name }} · {{ sender.account_no }}</a>
-  · balance {{ sender.balance | inr }}{% if sender.on_hold %} ({{ sender.on_hold | inr }} on hold){% endif %} ·
-  {% if sender.status == "FROZEN" %}<strong class="debit">FROZEN</strong>
-  {% else %}active {{ freeze_form(csrf_token, sender.account_id, here) }}{% endif %}</div>
-
-{% if t.transfer_type == "PAYMENT" and t.status == "COMPLETED" %}
-  <h2>Reversal</h2>
-  {% if reversed_by %}
-    <p>Reversed by <a href="/analyst/transfers/{{ reversed_by }}">transfer {{ reversed_by }}</a>.</p>
-  {% elif pending_reversal %}
-    <p>Requested by {{ pending_reversal.requested_by_name }}
-      (<a href="/approvals">request #{{ pending_reversal.approval_id }}</a>), waiting for a second person.</p>
-  {% else %}
-    {{ request_form(csrf_token, "REVERSE_TRANSFER", t.transfer_id, here, "Request reversal") }}
-  {% endif %}
-{% endif %}
+<p><a href="/analyst/accounts/{{ sender.account_id }}">{{ sender.full_name }} · {{ sender.account_no }}</a>
+  · balance {{ sender.balance | inr }} ·
+  {% if sender.status == "FROZEN" %}<strong class="debit">FROZEN</strong>{% else %}active{% endif %}</p>
 
 <h2>Decision</h2>
 {% if alert.status == "OPEN" %}
   <form method="post" action="/analyst/alerts/{{ alert.alert_id }}/review" class="stack" novalidate>
-    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-    <label><input type="radio" name="decision" value="CONFIRMED_FRAUD"
-                  {% if form.decision == "CONFIRMED_FRAUD" %}checked{% endif %}>
-      Confirm fraud ({% if t.status == "HELD" %}stops this payment and {% endif %}freezes {{ sender.full_name }}'s wallet)</label>
-    <label><input type="radio" name="decision" value="FALSE_ALARM"
-                  {% if form.decision == "FALSE_ALARM" %}checked{% endif %}> False alarm{% if releases %}
-      (releases this payment: the money moves now){% elif t.status == "HELD" %}
-      (the payment stays on hold until its other alerts are reviewed){% endif %}</label>
+    <label><input type="radio" name="decision" value="CONFIRMED_FRAUD">
+      Confirm fraud (freezes {{ sender.full_name }}'s wallet)</label>
+    <label><input type="radio" name="decision" value="FALSE_ALARM"> False alarm</label>
     <label for="note">Note</label>
-    <textarea id="note" name="note" rows="3" maxlength="255">{{ form.note or '' }}</textarea>
+    <textarea id="note" name="note" rows="3" maxlength="255"></textarea>
     <button type="submit">Record decision</button>
   </form>
 {% else %}
@@ -80,21 +54,4 @@
   {% endfor %}
   </tbody>
 </table>
-
-<h2>Other alerts on this wallet</h2>
-{% if other_alerts %}
-<table>
-  {% for o in other_alerts %}
-    <tr class="other-alert">
-      <td><a href="/analyst/alerts/{{ o.alert_id }}">#{{ o.alert_id }}</a></td>
-      <td class="sev-{{ o.severity }}">{{ o.severity }}</td>
-      <td>{{ o.rule_name }}</td>
-      <td>{{ o.details | replace("Rs ", "₹") }}</td>
-      <td>{{ status_labels[o.status] }}</td>
-    </tr>
-  {% endfor %}
-</table>
-{% else %}
-  <p class="muted">None.</p>
-{% endif %}
 {% endblock %}

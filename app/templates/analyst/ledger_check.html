@@ -1,23 +1,22 @@
 {% extends "base.html" %}
 {% block title %}Ledger check{% endblock %}
 {% block content %}
-<h1>Ledger health check</h1>
+<h1>Ledger check</h1>
 {% if all_pass %}
   <p class="flash success">Every check passes: the books balance.</p>
 {% else %}
-  <p class="flash error">At least one check failed. Something changed money outside the procedures.</p>
+  <p class="flash error">At least one check failed.</p>
 {% endif %}
 <table>
   <thead><tr><th>Check</th><th class="num">Measured</th><th>Result</th></tr></thead>
   <tbody>
-  {% for c in checks %}
-    <tr class="check">
-      <td>{{ c.check_name }}</td>
-      <td class="num">{% if c.is_rupees %}{{ c.measured | inr }}{% else %}{{ c.measured | int }}{% endif %}</td>
-      <td><strong class="{{ 'credit' if c.result == 'PASS' else 'debit' }}">{{ c.result }}</strong></td>
+  {% for name, value in checks %}
+    <tr>
+      <td>{{ name }}</td>
+      <td class="num">{{ value }}</td>
+      <td><strong class="{{ 'credit' if value == 0 else 'debit' }}">{{ "PASS" if value == 0 else "FAIL" }}</strong></td>
     </tr>
   {% endfor %}
   </tbody>
 </table>
-<p class="muted">Runs sp_verify_ledger each time you open this page.</p>
 {% endblock %}

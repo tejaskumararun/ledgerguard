@@ -1,31 +1,25 @@
 {% extends "base.html" %}
-{% from "approvals/_describe.html" import describe %}
 {% block title %}Approvals{% endblock %}
 {% block main_class %}wide{% endblock %}
 {% block content %}
 <h1>Approvals</h1>
-<p><a href="/approvals/history">Decided requests</a></p>
 <p class="muted">Each change needs a second person. You can't decide your own requests, and only
-  an admin can approve a policy or role change.</p>
-{% if error %}<p class="flash error">{{ error }}</p>{% endif %}
+  an admin can approve a role change.</p>
 
 {% for r in requests %}
-  <section class="request" id="request-{{ r.approval_id }}">
-    <h2>#{{ r.approval_id }} {{ labels[r.change_type] }}</h2>
-    <p>{{ describe(r) }}</p>
+  <section class="request">
+    <h2>#{{ r.approval_id }}
+      {% if r.change_type == "UNFREEZE_WALLET" %}Unfreeze wallet {{ r.account_no }} ({{ r.target_name }})
+      {% elif r.change_type == "CHANGE_ROLE" %}Make {{ r.target_name }} {{ r.new_value | lower }}
+      {% else %}{{ r.change_type }}{% endif %}</h2>
     <p class="muted">Reason: {{ r.reason }}<br>
       Requested by {{ r.requested_by_name }} on {{ r.requested_at | when }}</p>
-
-    {% if r.can_reject %}
+    {% if r.requested_by != user.user_id %}
       <form method="post" action="/approvals/{{ r.approval_id }}" class="decide">
-        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-        <input name="note" maxlength="255" placeholder="Note (optional)" aria-label="Note" autocomplete="off">
-        {% if r.can_approve %}
-          <button type="submit" name="decision" value="APPROVE">Approve</button>
-        {% endif %}
+        <input name="note" maxlength="255" placeholder="Note (optional)">
+        <button type="submit" name="decision" value="APPROVE">Approve</button>
         <button type="submit" name="decision" value="REJECT" class="secondary">Reject</button>
       </form>
-      {% if not r.can_approve %}<p class="muted">Only an admin can approve this.</p>{% endif %}
     {% else %}
       <p class="muted">Your request: waiting for someone else to decide.</p>
     {% endif %}
