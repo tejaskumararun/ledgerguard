@@ -81,16 +81,18 @@ def call_procedure(conn, sql, params=()) -> list[dict]:
 
 
 def limits(conn, account_id) -> dict:
-    # the wallet's own limit if it set one, otherwise the default policy
-    rows = fetch_all(
-        conn,
-        "SELECT lt.limit_type, COALESCE(wl.current_amount, p.policy_value) AS amount, "
-        "       wl.account_id IS NULL AS is_default "
-        "FROM (SELECT 'PER_TRANSFER' AS limit_type UNION ALL SELECT 'DAILY') lt "
-        "JOIN policies p ON p.policy_code = CONCAT('DEFAULT_', lt.limit_type, '_LIMIT') "
-        "LEFT JOIN wallet_limits wl ON wl.account_id = %s AND wl.limit_type = lt.limit_type",
-        (account_id,))
-    return {row["limit_type"]: row for row in rows}
+    # the wallet's own limit if it set one, otherwise the default from policies
+    result = {}
+    for limit_type in ("PER_TRANSFER", "DAILY"):
+        own = fetch_one(conn, "SELECT current_amount FROM wallet_limits "
+                              "WHERE account_id = %s AND limit_type = %s", (account_id, limit_type))
+        if own:
+            result[limit_type] = {"amount": own["current_amount"], "is_default": False}
+        else:
+            default = fetch_one(conn, "SELECT policy_value FROM policies WHERE policy_code = %s",
+                                (f"DEFAULT_{limit_type}_LIMIT",))
+            result[limit_type] = {"amount": default["policy_value"], "is_default": True}
+    return result
 
 
 def recent_entries(conn, account_id, limit=10) -> list[dict]:
@@ -131,7 +133,6 @@ ERRORS = {
     5031: (None, 409),
     1062: ("This form was already submitted.", 409),
     3819: ("One of the values is not allowed.", 400),
-    4025: ("One of the values is not allowed.", 400),
 }
 
 

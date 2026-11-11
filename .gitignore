@@ -3,9 +3,6 @@
 venv/
 __pycache__/
 *.pyc
-.pytest_cache/
 .idea/
 .vscode/
 *.log
-# downloaded datasets such as PaySim
-data/

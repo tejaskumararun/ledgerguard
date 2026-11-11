@@ -270,7 +270,6 @@ CREATE PROCEDURE sp_transfer(
   OUT p_transfer_id  BIGINT UNSIGNED
 )
 BEGIN
-  DECLARE v_locked      INT UNSIGNED;
   DECLARE v_from_type   VARCHAR(10);
   DECLARE v_from_status VARCHAR(10);
   DECLARE v_balance     DECIMAL(14,2);
@@ -280,7 +279,7 @@ BEGIN
   DECLARE v_sent        DECIMAL(14,2);
   DECLARE v_msg         VARCHAR(200);
 
-  DECLARE CONTINUE HANDLER FOR NOT FOUND SET v_locked = NULL;
+  -- on any error, undo everything and pass the error on
   DECLARE EXIT HANDLER FOR SQLEXCEPTION
   BEGIN
     ROLLBACK;
@@ -298,14 +297,11 @@ BEGIN
 
   START TRANSACTION;
 
-  -- lock both accounts, smaller id first, so two transfers can't deadlock
-  SELECT account_id INTO v_locked FROM accounts WHERE account_id = LEAST(p_from, p_to) FOR UPDATE;
-  SELECT account_id INTO v_locked FROM accounts WHERE account_id = GREATEST(p_from, p_to) FOR UPDATE;
-
+  -- read both accounts and lock their rows until the transfer finishes
   SELECT account_type, status, balance INTO v_from_type, v_from_status, v_balance
-    FROM accounts WHERE account_id = p_from;
+    FROM accounts WHERE account_id = p_from FOR UPDATE;
   SELECT account_type, status INTO v_to_type, v_to_status
-    FROM accounts WHERE account_id = p_to;
+    FROM accounts WHERE account_id = p_to FOR UPDATE;
 
   IF v_from_type IS NULL OR v_to_type IS NULL THEN
     SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Account not found', MYSQL_ERRNO = 5003;
@@ -375,7 +371,6 @@ BEGIN
   DECLARE v_status  VARCHAR(20);
   DECLARE v_from    INT UNSIGNED;
 
-  DECLARE CONTINUE HANDLER FOR NOT FOUND SET v_status = NULL;
   DECLARE EXIT HANDLER FOR SQLEXCEPTION
   BEGIN
     ROLLBACK;
@@ -464,8 +459,6 @@ BEGIN
   DECLARE v_count_thr  INT UNSIGNED;
   DECLARE v_window     INT UNSIGNED;
   DECLARE v_count      INT UNSIGNED;
-
-  DECLARE CONTINUE HANDLER FOR NOT FOUND SET v_rule_id = NULL;
 
   SELECT account_type INTO v_from_type FROM accounts WHERE account_id = NEW.from_account_id;
   SELECT account_type INTO v_to_type   FROM accounts WHERE account_id = NEW.to_account_id;
