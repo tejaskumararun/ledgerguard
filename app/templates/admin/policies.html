@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% block title %}Policies{% endblock %}
+{% block main_class %}wide{% endblock %}
+{% block content %}
+<h1>Policies</h1>
+<p class="muted">System-wide settings. A wallet that has not set its own limit uses these defaults.</p>
+{% if error %}<p class="flash error">{{ error }}</p>{% endif %}
+
+<table>
+  <thead><tr><th>Policy</th><th class="num">Value</th><th>Change</th></tr></thead>
+  <tbody>
+  {% for p in policies %}
+    <tr>
+      <td>{{ p.policy_code }}<br><span class="muted">{{ p.description }}</span></td>
+      <td class="num">{% if p.unit == "RUPEES" %}{{ p.policy_value | inr }}{% else %}{{ p.policy_value }} {{ p.unit | lower }}{% endif %}</td>
+      <td>
+        <form method="post" action="/admin/policies/{{ p.policy_id }}" class="inline">
+          <input name="value" size="10" value="{{ p.policy_value }}">
+          <button type="submit" class="link">Save</button>
+        </form>
+      </td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% endblock %}

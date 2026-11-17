@@ -28,6 +28,7 @@
       <a href="/analyst/ledger-check"{{ current("/analyst/ledger-check") }}>Ledger check</a>
       {% if user.role == "ADMIN" %}
         <a href="/admin/users"{{ current("/admin/users") }}>Users</a>
+        <a href="/admin/policies"{{ current("/admin/policies") }}>Policies</a>
         <a href="/admin/audit"{{ current("/admin/audit") }}>Audit log</a>
       {% endif %}
     </nav>

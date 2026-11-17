@@ -1,15 +1,17 @@
 # LedgerGuard
 
 A digital wallet built on MySQL with a FastAPI web app. Customers add money, withdraw,
-send money and view statements. Analysts review fraud alerts, and sensitive changes
-(unfreezing a wallet, changing a role) need approval from a second staff member.
+send money and view statements. Analysts review fraud alerts, admins set the default
+limits, and sensitive changes (unfreezing a wallet, changing a role) need approval from a
+second staff member.
 
 ## Database
 
 - 11 tables, 1 view (`v_transfer_details`)
 - 3 stored procedures: `sp_transfer`, `sp_review_alert`, `sp_account_statement`
-- 4 triggers: balance update on `ledger_entries`, fraud check on `transfers`,
-  audit log on `accounts` and `users`
+- 5 triggers: balance update on `ledger_entries`, fraud check on `transfers`,
+  audit log on `accounts` and `users`, and `trg_transfers_before_delete`, which stops a
+  transfer being deleted
 - Double-entry ledger: every transfer has a debit line and a credit line, so the ledger sums to zero.
 
 ER diagram: `docs/er-diagram.png`. Relational schema: `docs/schema-diagram.png`.

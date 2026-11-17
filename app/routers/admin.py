@@ -1,8 +1,11 @@
+from decimal import Decimal
+
 import mysql.connector
 from fastapi import APIRouter, Depends, Form, Request
 from fastapi.responses import RedirectResponse
 
 from app.db import execute, fetch_all, get_conn
+from app.formatting import parse_amount
 from app.routers.auth import validate
 from app.security import hash_password, require_admin
 from app.templating import flash, render
@@ -67,6 +70,28 @@ def request_role(request: Request, user_id: int, new_role: str = Form(""), reaso
                 (user_id, new_role, (reason.strip() or "Role change")[:255], user["user_id"]))
         flash(request, "Role change requested. Another admin must approve it.")
     return RedirectResponse("/admin/users", status_code=303)
+
+
+def policies_page(request, conn, status_code=200, error=None):
+    rows = fetch_all(conn, "SELECT * FROM policies ORDER BY policy_id")
+    return render(request, "admin/policies.html", {"policies": rows, "error": error},
+                  status_code=status_code)
+
+
+@router.get("/policies")
+def policies(request: Request, conn=Depends(get_conn)):
+    return policies_page(request, conn)
+
+
+@router.post("/policies/{policy_id}")
+def set_policy(request: Request, policy_id: int, value: str = Form(""), conn=Depends(get_conn)):
+    try:
+        amount = parse_amount(value, Decimal("10000000"))
+    except ValueError as err:
+        return policies_page(request, conn, 400, str(err))
+    execute(conn, "UPDATE policies SET policy_value = %s WHERE policy_id = %s", (amount, policy_id))
+    flash(request, "Policy updated.")
+    return RedirectResponse("/admin/policies", status_code=303)
 
 
 @router.get("/audit")

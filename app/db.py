@@ -59,10 +59,10 @@ def execute(conn, sql, params=()) -> int:
 def call_transfer(conn, request_key, from_id, to_id, amount, note=None) -> int:
     cur = conn.cursor()
     try:
-        cur.execute("CALL sp_transfer(%s, %s, %s, %s, %s, @transfer_id)",
+        cur.execute("CALL sp_transfer(%s, %s, %s, %s, %s, @transfer_id, @result)",
                     (request_key, from_id, to_id, amount, note))
-        cur.execute("SELECT @transfer_id")
-        (transfer_id,) = cur.fetchone()
+        cur.execute("SELECT @transfer_id, @result")
+        transfer_id, result = cur.fetchone()
         return int(transfer_id)
     finally:
         cur.close()

@@ -1,5 +1,5 @@
 -- LedgerGuard database schema
--- 11 tables, 1 view, 4 triggers, 3 stored procedures
+-- 11 tables, 1 view, 5 triggers, 3 stored procedures
 -- Run: mysql -u root -p -e "source db/schema.sql"
 -- Note: this drops and recreates the ledgerguard database.
 
@@ -267,7 +267,8 @@ CREATE PROCEDURE sp_transfer(
   IN  p_to           INT UNSIGNED,
   IN  p_amount       DECIMAL(14,2),
   IN  p_note         VARCHAR(140),
-  OUT p_transfer_id  BIGINT UNSIGNED
+  OUT p_transfer_id  BIGINT UNSIGNED,
+  OUT p_result       VARCHAR(10)
 )
 BEGIN
   DECLARE v_from_type   VARCHAR(10);
@@ -286,7 +287,7 @@ BEGIN
     RESIGNAL;
   END;
 
-  SET p_transfer_id = NULL;
+  SET p_transfer_id = NULL, p_result = NULL;
 
   IF p_amount IS NULL OR p_amount <= 0 THEN
     SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Amount must be greater than zero', MYSQL_ERRNO = 5001;
@@ -357,6 +358,7 @@ BEGIN
          (p_transfer_id, 2, p_to,    p_amount);
 
   COMMIT;
+  SET p_result = 'COMPLETED';
 END //
 
 -- sp_review_alert: an analyst marks an alert as fraud or a false alarm.
@@ -525,6 +527,13 @@ BEGIN
     INSERT INTO audit_log (table_name, record_id, column_name, old_value, new_value, actor_user_id)
     VALUES ('users', NEW.user_id, 'is_active', OLD.is_active, NEW.is_active, @app_user_id);
   END IF;
+END //
+
+-- Trigger 5: a recorded transfer can never be deleted
+CREATE TRIGGER trg_transfers_before_delete
+BEFORE DELETE ON transfers FOR EACH ROW
+BEGIN
+  SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Transfers cannot be deleted', MYSQL_ERRNO = 5010;
 END //
 
 DELIMITER ;
