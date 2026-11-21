@@ -18,6 +18,16 @@ ER diagram: `docs/er-diagram.png`. Relational schema: `docs/schema-diagram.png`.
 
 ## Setup
 
+On Ubuntu or WSL, install MySQL first and set a root password (choose your own in place of `<your-password>`):
+
+```bash
+sudo apt update && sudo apt install -y mysql-server
+sudo service mysql start
+sudo mysql -e "ALTER USER 'root'@'localhost' IDENTIFIED WITH caching_sha2_password BY '<your-password>'; FLUSH PRIVILEGES;"
+```
+
+Then, from the project folder:
+
 ```
 mysql -u root -p -e "source db/schema.sql"
 mysql -u root -p -e "source db/seed.sql"

@@ -4,10 +4,16 @@ from decimal import ROUND_HALF_UP, Decimal
 
 PAISE = Decimal("0.01")
 AMOUNT_RE = re.compile(r"[0-9]+(\.[0-9]{1,2})?")
+# commas only as thousands separators: 1,500 / 15,000 / 1,00,000 / 100,000
+GROUPED_RE = re.compile(r"[0-9]{1,3}(,[0-9]{3})+|[0-9]{1,2}(,[0-9]{2})*,[0-9]{3}")
 
 
 def parse_amount(text: str, maximum: Decimal) -> Decimal:
-    cleaned = text.strip().removeprefix("₹").strip().replace(",", "")
+    cleaned = text.strip().removeprefix("₹").strip()
+    rupees = cleaned.split(".")[0]
+    if "," in rupees and not GROUPED_RE.fullmatch(rupees):
+        raise ValueError("Use a dot for paise, like 1500.50. Commas only go between thousands, like 1,500.")
+    cleaned = cleaned.replace(",", "")
     if not AMOUNT_RE.fullmatch(cleaned):
         raise ValueError("Enter an amount in rupees, like 500 or 499.50.")
     amount = Decimal(cleaned)
