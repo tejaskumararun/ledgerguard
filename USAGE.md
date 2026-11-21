@@ -93,6 +93,16 @@ Leave the other settings as they are. Never commit `.env`; it is already in `.gi
 
 ### 2.5 Load the database
 
+**Ubuntu / WSL only:** if MySQL isn't installed yet, install it and set a root password first (choose your own in place of `<your-password>`, and use the same one for `LG_TEST_DB_PASSWORD` in `.env`):
+
+```bash
+sudo apt update && sudo apt install -y mysql-server
+sudo service mysql start
+sudo mysql -e "ALTER USER 'root'@'localhost' IDENTIFIED WITH caching_sha2_password BY '<your-password>'; FLUSH PRIVILEGES;"
+```
+
+Then run the commands below from the project folder. They are the same in every shell.
+
 Three scripts, always in this order. Each asks for your MySQL **root** password.
 
 ```powershell
