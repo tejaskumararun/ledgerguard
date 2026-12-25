@@ -3,7 +3,7 @@
 A web-based digital wallet with a double-entry ledger, ACID transfers, real-time fraud rules as MySQL triggers, spending limits, maker-checker approvals and an append-only audit log. It is my DBMS course project, and later the transaction source for my fraud-detection ML project (placement plan P2).
 
 - **Done and tested:** the database layer in `db/` (11 tables, 2 views, 16 triggers, 9 procedures, 5 fraud rules) with 109 tests in `tests/`; the FastAPI web app in `app/` (customer and staff screens, milestones 2 and 3) with 304 web tests in `tests/web/`, including an end-to-end run of the demo (`tests/web/test_demo.py`); the race demonstration `scripts/race_test.py` (milestone 4, 17 tests); and payments held for review (milestone 5: a HIGH alert holds the payment until an analyst decides).
-- **To do:** review the report and rehearse the demo. The full spec is `docs/SPEC.md`; the approved proposal is `docs/PROPOSAL.md` (a submitted copy: don't edit it).
+- **To do:** rehearse the demo. The full spec is `docs/SPEC.md`; the approved proposal is `docs/PROPOSAL.md` (a submitted copy: don't edit it).
 - **Me:** 5th-semester B.Tech AI/ML student. I'm building to learn, and I must be able to explain every line in a viva and in placement interviews.
 
 ## How to work with me

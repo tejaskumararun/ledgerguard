@@ -13,20 +13,20 @@ Versions below were current on PyPI on 26 September 2026. Check again before ins
 | Layer | Choice | Notes |
 | --- | --- | --- |
 | Language | Python 3.12 or newer | |
-| Web framework | FastAPI 0.141, served by Uvicorn 0.54 | Server-rendered pages, no JavaScript framework |
+| Web framework | FastAPI 0.142, served by Uvicorn 0.54 | Server-rendered pages, no JavaScript framework |
 | Templates | Jinja2 3.1 | One base layout; a small local CSS file (no CDN, the lab may be offline) |
 | Forms and sessions | python-multipart, Starlette `SessionMiddleware` (needs itsdangerous) | Signed-cookie sessions |
 | Database driver | mysql-connector-python 26.7, with `MySQLConnectionPool` | Raw SQL with `%s` parameters. No ORM, so the SQL stays visible for the viva |
 | Passwords | pwdlib with Argon2 (`PasswordHash.recommended()`) | Verifies the Argon2id hashes in `db/seed.sql` |
 | Config | python-dotenv, `.env` | Never commit `.env` |
-| Tests | pytest 9, httpx (for FastAPI's `TestClient`) | |
+| Tests | pytest 9, httpx2 (for FastAPI's `TestClient`) | |
 | Database | MySQL Community Server 9.7 LTS or 8.4 LTS | XAMPP's MariaDB works too; see section 3.6 |
 
 ## 2. Target layout
 
 ```
 ledgerguard/
-  CLAUDE.md, README.md, KICKOFF.md, requirements.txt, .env.example, .gitignore
+  CLAUDE.md, README.md, USAGE.md, requirements.txt, pytest.ini, .env.example, .gitignore
   app/
     main.py            FastAPI app, middleware, routers, Jinja filters, error handlers
     config.py          settings read from the environment
