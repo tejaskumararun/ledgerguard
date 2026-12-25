@@ -22,12 +22,18 @@ class Settings:
 
 
 def load_settings() -> Settings:
+    # this key signs the login cookie: anyone who knows it can log in as any user
+    secret_key = os.getenv("LG_SECRET_KEY", "")
+    if secret_key == "change-this-secret-key" or len(secret_key) < 32:
+        raise RuntimeError(
+            "LG_SECRET_KEY in .env must be at least 32 characters. Generate one with:\n"
+            '  python -c "import secrets; print(secrets.token_urlsafe(48))"')
     return Settings(
         db_host=os.getenv("LG_DB_HOST", "127.0.0.1"),
         db_port=int(os.getenv("LG_DB_PORT", "3306")),
         db_name=os.getenv("LG_DB_NAME", "ledgerguard"),
         db_user=os.getenv("LG_DB_USER", "root"),
         db_password=os.getenv("LG_DB_PASSWORD", ""),
-        secret_key=os.getenv("LG_SECRET_KEY", "change-this-secret-key"),
+        secret_key=secret_key,
         max_transfer=Decimal(os.getenv("LG_MAX_TRANSFER", "100000")),
     )

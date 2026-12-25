@@ -279,6 +279,7 @@ BEGIN
   DECLARE v_limit       DECIMAL(14,2);
   DECLARE v_sent        DECIMAL(14,2);
   DECLARE v_msg         VARCHAR(200);
+  DECLARE v_locked      INT;
 
   -- on any error, undo everything and pass the error on
   DECLARE EXIT HANDLER FOR SQLEXCEPTION
@@ -298,7 +299,15 @@ BEGIN
 
   START TRANSACTION;
 
-  -- read both accounts and lock their rows until the transfer finishes
+  -- lock both accounts until the transfer finishes, always the lower account_id first.
+  -- If A pays B while B pays A, both start with the same row, so one waits for the
+  -- other and they cannot deadlock. FORCE INDEX makes MySQL read in account_id order.
+  SELECT COUNT(*) INTO v_locked
+    FROM accounts FORCE INDEX (PRIMARY)
+   WHERE account_id IN (p_from, p_to)
+     FOR UPDATE;
+
+  -- read both accounts (their rows are already locked)
   SELECT account_type, status, balance INTO v_from_type, v_from_status, v_balance
     FROM accounts WHERE account_id = p_from FOR UPDATE;
   SELECT account_type, status INTO v_to_type, v_to_status

@@ -34,7 +34,14 @@ mysql -u root -p -e "source db/seed.sql"
 pip install -r requirements.txt
 ```
 
-Copy `.env.example` to `.env` and set `LG_DB_PASSWORD`. Then run:
+Copy `.env.example` to `.env`, then set `LG_DB_PASSWORD` and `LG_SECRET_KEY`. The app won't
+start with the example key. Generate one with:
+
+```
+python -c "import secrets; print(secrets.token_urlsafe(48))"
+```
+
+Then run:
 
 ```
 uvicorn app.main:app --reload

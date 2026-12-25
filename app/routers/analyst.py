@@ -188,6 +188,9 @@ def decide(request: Request, approval_id: int, decision: str = Form(""), note: s
         cur.execute("UPDATE approval_requests SET status = %s, decided_by = %s, decided_at = NOW(6), "
                     "decision_note = %s WHERE approval_id = %s AND status = 'PENDING'",
                     (status, user["user_id"], note.strip() or None, approval_id))
+        # 0 rows: someone else decided it after we read it, so apply nothing
+        if cur.rowcount == 0:
+            raise HTTPException(status_code=409, detail="Someone else already decided this request.")
         if status == "APPROVED" and req["change_type"] == "UNFREEZE_WALLET":
             cur.execute("UPDATE accounts SET status = 'ACTIVE' WHERE account_id = %s", (req["target_id"],))
         if status == "APPROVED" and req["change_type"] == "CHANGE_ROLE":
